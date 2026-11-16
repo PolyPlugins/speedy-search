@@ -8,6 +8,6 @@
     "autoload": "composer dump-autoload"
   },
   "require": {
-    "teamtnt/tntsearch": "^5.0"
+    "teamtnt/tntsearch": "5.3.0"
   }
 }
