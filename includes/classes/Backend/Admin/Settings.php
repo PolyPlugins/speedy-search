@@ -603,6 +603,23 @@ class Settings {
       $sanitary_values['show_fetch_time'] = false;
     }
 
+    $result_part_keys = array(
+      'show_result_image',
+      'show_result_excerpt',
+      'show_result_rating',
+      'show_result_price',
+      'show_result_stock',
+      'show_result_cart',
+    );
+
+    foreach ($result_part_keys as $result_part_key) {
+      if (isset($input[$result_part_key]) && $input[$result_part_key]) {
+        $sanitary_values[$result_part_key] = $input[$result_part_key] === 'on' ? true : false;
+      } else {
+        $sanitary_values[$result_part_key] = false;
+      }
+    }
+
     if (isset($input['default_result_type']) && $input['default_result_type']) {
       if (array_key_exists($input['default_result_type'], $allowed_post_types)) {
 			  $sanitary_values['default_result_type'] = sanitize_text_field($input['default_result_type']);

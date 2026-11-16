@@ -104,6 +104,54 @@ class General
 		);
 
 		add_settings_field(
+			'show_result_image',
+			__('Show image?', 'speedy-search'),
+			array($this, 'show_result_image_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_excerpt',
+			__('Show excerpt?', 'speedy-search'),
+			array($this, 'show_result_excerpt_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_rating',
+			__('Show star rating?', 'speedy-search'),
+			array($this, 'show_result_rating_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_price',
+			__('Show price?', 'speedy-search'),
+			array($this, 'show_result_price_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_stock',
+			__('Show out of stock badge?', 'speedy-search'),
+			array($this, 'show_result_stock_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_cart',
+			__('Show add to cart?', 'speedy-search'),
+			array($this, 'show_result_cart_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
 			'default_result_type',
 			__('Default Result Type', 'speedy-search'),
 			array($this, 'default_result_type_render'),
@@ -202,6 +250,101 @@ class General
 		</div>
 		<p><strong><?php esc_html_e('When enabled, the bottom of the results shows how long the last results request took.', 'speedy-search'); ?></strong></p>
 		<?php
+	}
+
+	/**
+	 * Whether a result display switch is on. Missing keys stay on.
+	 *
+	 * @param string $key Option key.
+	 * @return bool
+	 */
+	private function result_part_enabled($key)
+	{
+		$options = Utils::get_options();
+
+		if (!is_array($options) || !array_key_exists($key, $options)) {
+			return true;
+		}
+
+		return (bool) $options[$key];
+	}
+
+	/**
+	 * Render a result display switch.
+	 *
+	 * @param string $key         Option key.
+	 * @param string $description Help text under the switch.
+	 * @return void
+	 */
+	private function render_result_part_switch($key, $description)
+	{
+		$option = $this->result_part_enabled($key) ? 1 : 0;
+		?>
+		<div class="form-check form-switch">
+			<input type="checkbox" name="speedy_search_settings_polyplugins[<?php echo esc_attr($key); ?>]" class="form-check-input" role="switch" <?php checked(1, $option, true); ?> /> <?php esc_html_e('Yes', 'speedy-search'); ?>
+		</div>
+		<p><strong><?php echo esc_html($description); ?></strong></p>
+		<?php
+	}
+
+	/**
+	 * Render the result image switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_image_render()
+	{
+		$this->render_result_part_switch('show_result_image', __('When off, search results hide the image.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result excerpt switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_excerpt_render()
+	{
+		$this->render_result_part_switch('show_result_excerpt', __('When off, search results hide the excerpt.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result star rating switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_rating_render()
+	{
+		$this->render_result_part_switch('show_result_rating', __('When off, product results hide the star rating.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result price switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_price_render()
+	{
+		$this->render_result_part_switch('show_result_price', __('When off, product results hide the price.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the out of stock badge switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_stock_render()
+	{
+		$this->render_result_part_switch('show_result_stock', __('When off, product results hide the out of stock badge.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the add to cart switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_cart_render()
+	{
+		$this->render_result_part_switch('show_result_cart', __('When off, product results hide Add to Cart and Select Options.', 'speedy-search'));
 	}
 
 	/**

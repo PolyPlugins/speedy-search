@@ -249,16 +249,32 @@ jQuery(document).ready(function ($) {
     $('.snappy-search-close').show();
   }
 
+  function showResultPart(key) {
+    let options = snappy_search_object.options || {};
+
+    if (!Object.prototype.hasOwnProperty.call(options, key)) {
+      return true;
+    }
+
+    let value = options[key];
+
+    return value !== false && value !== 0 && value !== '0' && value !== '';
+  }
+
   function openingSkeletonHtml() {
+    let image = showResultPart('show_result_image') ? '<div class="image-wrapper"></div>' : '';
+    let price = showResultPart('show_result_price') ? '<p class="price-result">&nbsp;</p>' : '';
+    let excerpt = showResultPart('show_result_excerpt') ? '<p class="excerpt-result">&nbsp;</p>' : '';
+    let action = showResultPart('show_result_cart') ? '<span class="product-action-result">&nbsp;</span>' : '';
     let card =
       '<div class="instant-search-result skeleton-loading">' +
         '<div class="permalink-result">' +
-          '<div class="image-wrapper"></div>' +
+          image +
           '<h2 class="title-result">&nbsp;</h2>' +
-          '<p class="price-result">&nbsp;</p>' +
-          '<p class="excerpt-result">&nbsp;</p>' +
+          price +
+          excerpt +
         '</div>' +
-        '<span class="product-action-result">&nbsp;</span>' +
+        action +
       '</div>';
 
     return card + card + card + card;
@@ -310,7 +326,7 @@ jQuery(document).ready(function ($) {
         let stockBadge = "";
         let productAction = "";
 
-        if (item.thumbnail) {
+        if (showResultPart('show_result_image') && item.thumbnail) {
           imageHTML =
             '<img src="' +
             item.thumbnail +
@@ -319,12 +335,12 @@ jQuery(document).ready(function ($) {
             '" class="image-result">';
         }
 
-        if (item.price) {
+        if (showResultPart('show_result_price') && item.price) {
           price =
             '<p class="price-result">' + currency + item.price + "</p>";
         }
 
-        if (item.rating && endpoint === 'product') {
+        if (showResultPart('show_result_rating') && item.rating && endpoint === 'product') {
           rating = '<div class="rating-result"><div class="woocommerce">' + item.rating + "</div></div>";
         }
 
@@ -332,11 +348,11 @@ jQuery(document).ready(function ($) {
           featuredBadge = '<div class="featured-badge">' + __("Featured", "speedy-search") + '</div>';
         }
 
-        if (endpoint === 'product' && item.is_in_stock === false) {
+        if (showResultPart('show_result_stock') && endpoint === 'product' && item.is_in_stock === false) {
           stockBadge = '<div class="stock-badge out-of-stock-badge">' + __("Out of stock", "speedy-search") + '</div>';
         }
 
-        if (endpoint === 'product') {
+        if (showResultPart('show_result_cart') && endpoint === 'product') {
           let actionLabel = item.is_variable ? __("Select Options", "speedy-search") : __("Add to Cart", "speedy-search");
           let actionUrl = item.is_variable ? item.permalink : getCurrentAddToCartUrl(item.id);
           productAction =
@@ -362,9 +378,7 @@ jQuery(document).ready(function ($) {
           "</h2>" +
           rating +
           price +
-          '<p class="excerpt-result">' +
-          item.excerpt +
-          "</p>" +
+          (showResultPart('show_result_excerpt') ? '<p class="excerpt-result">' + item.excerpt + '</p>' : '') +
           "</a>" +
           productAction +
           "</div>"
