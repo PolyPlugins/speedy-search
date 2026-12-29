@@ -957,18 +957,43 @@ class API {
     }
 
     $expanded_query = $this->expand_search_query($search_query);
-    $cache_key      = 'speedy_search_admin_products_' . md5($expanded_query . '|' . (int) $boolean_search . '|' . $per_page . '|' . $page);
+    $scheme         = is_ssl() ? 'https' : 'http';
+    $cache_key      = 'speedy_search_admin_products_' . md5($expanded_query . '|' . (int) $boolean_search . '|' . $per_page . '|' . $page . '|' . $scheme);
     $cached_results = Utils::get_api_cache($cache_key);
 
     if ($cached_results !== false) {
-      return new WP_REST_Response($cached_results, 200);
+      return new WP_REST_Response($this->admin_products_current_scheme($cached_results), 200);
     }
 
     $payload = $this->admin_products_page($expanded_query, $search_query, $boolean_search, $per_page, $page);
 
     Utils::set_api_cache($cache_key, $payload, 600);
 
-    return new WP_REST_Response($payload, 200);
+    return new WP_REST_Response($this->admin_products_current_scheme($payload), 200);
+  }
+
+  /**
+   * Rewrite cached admin product URLs to the current request scheme.
+   *
+   * @param array $payload Admin products payload.
+   * @return array
+   */
+  private function admin_products_current_scheme($payload) {
+    if (!is_array($payload) || empty($payload['products']) || !is_array($payload['products'])) {
+      return $payload;
+    }
+
+    foreach ($payload['products'] as $index => $row) {
+      if (!empty($row['edit_link'])) {
+        $payload['products'][$index]['edit_link'] = set_url_scheme($row['edit_link']);
+      }
+
+      if (!empty($row['thumbnail'])) {
+        $payload['products'][$index]['thumbnail'] = set_url_scheme($row['thumbnail']);
+      }
+    }
+
+    return $payload;
   }
 
   /**

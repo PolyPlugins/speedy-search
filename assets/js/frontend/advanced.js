@@ -149,6 +149,11 @@ jQuery(document).ready(function ($) {
   function close() {
     $(document).on("click", function(e) {
       if (!$(e.target).closest('.speedy-search-container').length) {
+        // Typed search overwrites latest_results, so close has to restore the empty-state list.
+        if (browse_results && Object.keys(browse_results).length) {
+          latest_results = browse_results;
+        }
+
         $(".speedy-search-container .instant-search-section").empty();
 
         $(".snappy-search-advanced-input").val('');
@@ -157,6 +162,11 @@ jQuery(document).ready(function ($) {
     });
 
     $(".snappy-search-close").on("click", function(e) {
+      // Typed search overwrites latest_results, so close has to restore the empty-state list.
+      if (browse_results && Object.keys(browse_results).length) {
+        latest_results = browse_results;
+      }
+
       $(".speedy-search-container .instant-search-section").empty();
 
       $(".snappy-search-advanced-input").val('');

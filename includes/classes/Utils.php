@@ -509,6 +509,11 @@ class Utils {
       $edit_link = admin_url('post.php?post=' . (int) $post_id . '&action=edit');
     }
 
+    // REST cache can reuse a row built under another scheme, so always match the current request.
+    if ($edit_link !== '' && function_exists('set_url_scheme')) {
+      $edit_link = set_url_scheme($edit_link);
+    }
+
     $stock_labels = array(
       'instock'     => __('In stock', 'speedy-search'),
       'outofstock'  => __('Out of stock', 'speedy-search'),
@@ -573,6 +578,10 @@ class Utils {
   private static function admin_product_thumbnail($post_id) {
     if (function_exists('get_the_post_thumbnail_url')) {
       $url = get_the_post_thumbnail_url($post_id, 'thumbnail');
+
+      if ($url && function_exists('set_url_scheme')) {
+        $url = set_url_scheme($url);
+      }
 
       return $url ? $url : '';
     }
