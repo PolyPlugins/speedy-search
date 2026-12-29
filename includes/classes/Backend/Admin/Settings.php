@@ -1156,7 +1156,7 @@ class Settings {
   }
 
   /**
-   * Rebuild catalog facets after settings save when catalog filters are on but not ready.
+   * Rebuild catalog facets after settings save when catalog filters are on and facets need a refresh.
    *
    * @param  mixed $old_value Previous settings.
    * @param  mixed $new_value Saved settings.
@@ -1167,11 +1167,55 @@ class Settings {
       return;
     }
 
-    if (Product_Facets::is_ready()) {
+    $old_value = is_array($old_value) ? $old_value : array();
+
+    // Category and other facet lists are stored only while those filters are on, so a later enable must rebuild.
+    if (Product_Facets::is_ready() && !$this->facet_filter_settings_changed($old_value, $new_value)) {
       return;
     }
 
     Product_Facets::rebuild();
+    Utils::clear_api_cache();
+  }
+
+  /**
+   * Whether catalog facet source settings changed.
+   *
+   * @param  array $old_value Previous settings.
+   * @param  array $new_value Saved settings.
+   * @return bool
+   */
+  private function facet_filter_settings_changed($old_value, $new_value) {
+    $bool_keys = array(
+      'filters_catalog_enabled',
+      'filters_category_enabled',
+    );
+
+    foreach ($bool_keys as $key) {
+      $old = !empty($old_value[$key]);
+      $new = !empty($new_value[$key]);
+
+      if ($old !== $new) {
+        return true;
+      }
+    }
+
+    $string_keys = array(
+      'filters_attributes',
+      'filters_custom_fields',
+      'filters_acf_fields',
+    );
+
+    foreach ($string_keys as $key) {
+      $old = isset($old_value[$key]) ? trim((string) $old_value[$key]) : '';
+      $new = isset($new_value[$key]) ? trim((string) $new_value[$key]) : '';
+
+      if ($old !== $new) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

@@ -127,10 +127,9 @@ class Enqueue {
    * @return void
    */
   private function enqueue_shortcode_page_assets() {
-    $enabled  = isset($this->options['enabled']) ? $this->options['enabled'] : false;
-    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
+    $enabled = isset($this->options['enabled']) ? $this->options['enabled'] : false;
 
-    if (!$enabled || $selector || $this->is_current_page_advanced_search_template()) {
+    if (!$enabled || $this->is_current_page_advanced_search_template()) {
       return;
     }
 

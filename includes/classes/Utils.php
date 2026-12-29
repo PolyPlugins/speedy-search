@@ -658,6 +658,8 @@ class Utils {
     }
 
     \PolyPlugins\Speedy_Search\Backend\Product_Facets::begin_reindex();
+
+    self::clear_api_cache();
   }
   
   /**
