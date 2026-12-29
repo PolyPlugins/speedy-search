@@ -5,7 +5,7 @@
 
 Snappy Search is a powerful and lightweight AJAX search plugin that enhances your site's search functionality with lightning fast results. Powered by [TNTSearch](https://github.com/teamtnt/tntsearch), it indexes your WordPress posts, pages, products, and downloads for near instant, accurate, and efficient searching. Say goodbye to slow searches, this plugin ensures a seamless user experience with improved relevancy. Perfect for blogs, news sites, and content heavy websites. For even faster search performance, install our [Snappy Search Standalone API](https://www.polyplugins.com/product/snappy-search-standalone-api/).
 
-[Demo](https://demo.polyplugins.com)
+You can see a real world example on CabinCache. They have over 15,000 products and search is still just as Snappy.
 
 ## Currently Supports
 

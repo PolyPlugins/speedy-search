@@ -67,6 +67,10 @@ class Background_Worker {
    * @return void
    */
   public function background_worker() {
+    if (CLI::cli_reindex_in_progress()) {
+      return;
+    }
+
     $enabled               = Utils::get_option('enabled');
     $is_missing_extensions = Utils::is_missing_extensions();
 
@@ -88,6 +92,10 @@ class Background_Worker {
    * @return void
    */
   public function orders_background_worker() {
+    if (CLI::cli_reindex_in_progress()) {
+      return;
+    }
+
     $enabled               = Utils::get_option('enabled');
     $is_missing_extensions = Utils::is_missing_extensions();
 
@@ -180,6 +188,10 @@ class Background_Worker {
    * @return void
    */
   public function maybe_index($post_type) {
+    if (CLI::cli_reindex_in_progress()) {
+      return;
+    }
+
     $type    = $post_type . 's';
     $options = Utils::get_option($type);
     $enabled = isset($options['enabled']) ? $options['enabled'] : 1;
@@ -223,6 +235,10 @@ class Background_Worker {
         $index = $this->tnt->getIndex();
 
         while ($query->have_posts()) {
+          if (CLI::cli_reindex_in_progress()) {
+            break;
+          }
+
           $query->the_post();
 
           $post_id = get_the_ID();
@@ -286,6 +302,10 @@ class Background_Worker {
    * @return void
    */
   public function maybe_index_orders() {
+    if (CLI::cli_reindex_in_progress()) {
+      return;
+    }
+
     $post_type = 'shop_order';
     $type      = $post_type . 's';
     $options   = Utils::get_option('orders');
@@ -330,6 +350,10 @@ class Background_Worker {
         $index = $this->tnt->getIndex();
 
         foreach ($orders as $order) {
+          if (CLI::cli_reindex_in_progress()) {
+            return;
+          }
+
           $order_id = $order->get_id();
           $order_number = method_exists($order, 'get_order_number')
             ? $order->get_order_number()
@@ -372,6 +396,10 @@ class Background_Worker {
    * @return void
    */
   public function maybe_index_admin_products() {
+    if (CLI::cli_reindex_in_progress()) {
+      return;
+    }
+
     if (!class_exists('WooCommerce') || !Utils::is_admin_products_enabled()) {
       return;
     }
@@ -415,6 +443,10 @@ class Background_Worker {
         $engine = $this->tnt->getIndex();
 
         foreach ($query->posts as $post_id) {
+          if (CLI::cli_reindex_in_progress()) {
+            break;
+          }
+
           $document = Utils::admin_product_index_document($post_id);
 
           if (!empty($document)) {
