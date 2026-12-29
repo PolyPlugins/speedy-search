@@ -24,6 +24,7 @@ class Analytics {
     Log::debug('Snappy Search popularity analytics handler registered.');
 
     add_action('wp_ajax_speedy_search_query', array($this, 'track_query'));
+    add_action('wp_ajax_nopriv_speedy_search_query', array($this, 'track_query'));
   }
 
   public function track_query() {

@@ -30,6 +30,10 @@ class API {
 	 * @return void
 	 */
 	public function add_endpoints() {
+    if (!Utils::get_option('enabled')) {
+      return;
+    }
+
     $products         = Utils::get_option('products');
     $products_enabled = isset($products['enabled']) ? $products['enabled'] : 0;
 
@@ -162,6 +166,10 @@ class API {
 	 * @return void
 	 */
 	public function add_new_endpoints() {
+    if (!Utils::get_option('enabled')) {
+      return;
+    }
+
     $products         = Utils::get_option('products');
     $products_enabled = isset($products['enabled']) ? $products['enabled'] : 0;
 

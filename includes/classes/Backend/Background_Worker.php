@@ -223,7 +223,7 @@ class Background_Worker {
       $args = array(
         'post_type'      => $post_type, 
         'posts_per_page' => isset($this->options[$type]['batch']) ? $this->options[$type]['batch'] : 20,
-        'offset'         => $progress,
+        'offset'         => $progress - 1,
         'orderby'        => 'date',
         'order'          => 'ASC',
         'post_status'    => 'publish'

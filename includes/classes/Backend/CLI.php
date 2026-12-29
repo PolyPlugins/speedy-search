@@ -248,7 +248,7 @@ class CLI {
       $query_args = array(
         'post_type'      => $post_type,
         'posts_per_page' => $posts_per_page,
-        'offset'         => $progress,
+        'offset'         => $progress - 1,
         'orderby'        => 'date',
         'order'          => 'ASC',
         'post_status'    => 'publish',
