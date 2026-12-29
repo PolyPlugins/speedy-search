@@ -111,12 +111,12 @@ class DB {
     $limit           = isset($popular_options['limit']) ? (int) $popular_options['limit'] : 5;
     $days            = isset($popular_options['days']) ? $popular_options['days'] : 30;
     $cutoff          = gmdate('Y-m-d H:i:s', strtotime('-' . $days . ' days'));
-    $term_source     = isset($popular_options['term_source']) ? $popular_options['term_source'] : 'manual';
+    $term_source     = isset($popular_options['term_source']) ? $popular_options['term_source'] : 'automatic';
     $results         = array();
     $seen            = array();
 
     if (!in_array($term_source, array('manual', 'automatic', 'both'), true)) {
-      $term_source = 'manual';
+      $term_source = 'automatic';
     }
 
     if ($limit < 1) {
@@ -158,9 +158,11 @@ class DB {
     $tracked = $wpdb->get_results($wpdb->prepare(
       "SELECT logs.term, COUNT(*) as count
       FROM %i AS logs
-      INNER JOIN %i AS status_rows ON status_rows.term = logs.term AND status_rows.status = 'approved' AND status_rows.source <> 'manual'
+      LEFT JOIN %i AS status_rows ON status_rows.term = logs.term
       WHERE logs.searched_at >= %s
       AND logs.result_count >= %d
+      AND (status_rows.status IS NULL OR status_rows.status <> 'rejected')
+      AND (status_rows.source IS NULL OR status_rows.source <> 'manual')
       GROUP BY logs.term ORDER BY count DESC LIMIT %d",
       $log_table,
       $status_table,

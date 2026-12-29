@@ -16,6 +16,17 @@ class Utils {
   public static function get_options() {
     $options = get_option('speedy_search_settings_polyplugins');
 
+    if (is_array($options) && isset($options['characters'])) {
+      $min        = self::get_min_search_characters();
+      $characters = (int) $options['characters'];
+
+      // Persist the TNT floor so stored Minimum Characters cannot stay below 3.
+      if ($characters > 0 && $characters < $min) {
+        $options['characters'] = $min;
+        update_option('speedy_search_settings_polyplugins', $options);
+      }
+    }
+
     return $options;
   }
   
@@ -59,6 +70,57 @@ class Utils {
     }
 
     return $characters;
+  }
+
+  /**
+   * WooCommerce Origin column label from attribution source type and UTM source.
+   *
+   * @param  string $source_type Attribution source type.
+   * @param  string $source      Attribution UTM source.
+   * @return string
+   */
+  public static function get_order_origin_label($source_type, $source) {
+    $source_type = sanitize_text_field((string) $source_type);
+    $source      = sanitize_text_field((string) $source);
+    $label       = '';
+
+    switch ($source_type) {
+      case 'utm':
+        $label = 'Source: %s';
+        break;
+      case 'organic':
+        $label = 'Organic: %s';
+        break;
+      case 'referral':
+        $label = 'Referral: %s';
+        break;
+      case 'typein':
+        $source = 'Direct';
+        break;
+      case 'mobile_app':
+        $source = 'Mobile app';
+        break;
+      case 'admin':
+        $source = 'Web admin';
+        break;
+      case 'pos':
+        $source = 'Point of Sale';
+        break;
+      case 'ai_shopper':
+        $source = 'AI shopper';
+        break;
+      default:
+        $source = 'Unknown';
+        break;
+    }
+
+    $formatted_source = ucfirst(trim($source, '()'));
+
+    if ($label !== '' && strpos($label, '%s') !== false) {
+      return sprintf($label, $formatted_source);
+    }
+
+    return $formatted_source !== '' ? $formatted_source : 'Unknown';
   }
   
   /**
@@ -530,6 +592,22 @@ class Utils {
     return false;
   }
   
+  /**
+   * Clear the wp-admin product index so it can rebuild.
+   *
+   * @return void
+   */
+  public static function reset_admin_products_index() {
+    $indexes = self::get_indexes();
+
+    if (isset($indexes['admin_products'])) {
+      unset($indexes['admin_products']);
+      update_option('speedy_search_indexes_polyplugins', $indexes);
+    }
+
+    self::delete_db_index('admin_product');
+  }
+
   /**
    * Flush DB index
    *

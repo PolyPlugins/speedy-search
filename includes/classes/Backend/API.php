@@ -892,7 +892,7 @@ class API {
     $expanded_query = $this->expand_search_query($search_query);
 
     // Generate a unique cache key for this search
-    $cache_key = 'speedy_search_orders_' . md5($expanded_query . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
+    $cache_key = 'speedy_search_orders_v2_' . md5($expanded_query . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
 
     // Check if results exist in WordPress Object Cache
     $cached_results = Utils::get_api_cache($cache_key);
@@ -940,7 +940,10 @@ class API {
         'shipping_city'       => sanitize_text_field($order->get_shipping_city()),
         'order_status'        => sanitize_text_field($order->get_status()),
         'total'               => sanitize_text_field($order->get_total()),
-        'origin'              => sanitize_text_field($order->get_meta('_wc_order_attribution_utm_source')),
+        'origin'              => Utils::get_order_origin_label(
+          $order->get_meta('_wc_order_attribution_source_type'),
+          $order->get_meta('_wc_order_attribution_utm_source')
+        ),
       );
     }
 

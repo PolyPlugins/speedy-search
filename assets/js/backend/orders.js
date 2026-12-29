@@ -261,7 +261,7 @@ jQuery(document).ready(function ($) {
       case 'wc_actions':
         return `<td class="${cellClass}" data-colname="${colname}"><p><span aria-hidden="true">${escapeHtml(unavailableLabel)}</span></p></td>`;
       case 'origin':
-        return `<td class="${cellClass}" data-colname="${colname}"><span class="origin-text">${escapeHtml(formatOrigin(order.origin) || unavailableLabel)}</span></td>`;
+        return `<td class="${cellClass}" data-colname="${colname}"><span class="origin-text">${escapeHtml(formatOrigin(order.origin) || 'Unknown')}</span></td>`;
       default:
         return `<td class="${cellClass}" data-colname="${colname}"><span aria-hidden="true">${escapeHtml(unavailableLabel)}</span></td>`;
     }

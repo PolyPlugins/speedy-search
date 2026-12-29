@@ -153,8 +153,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_scripts() {
-    $selector         = isset($this->options['selector']) ? $this->options['selector'] : '';
-    $advanced_enabled = isset($this->advanced_options['enabled']) ? $this->advanced_options['enabled'] : '';
+    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
 
     // Advanced template pages use their own script/input; loading selector/shortcode breaks the header widget on those URLs.
     if ($this->is_current_page_advanced_search_template()) {
@@ -165,10 +164,6 @@ class Enqueue {
 
     if ($selector) {
       $this->enqueue_selector_search();
-    }
-
-    if ($advanced_enabled) {
-      $this->enqueue_advanced_search();
     }
   }
 

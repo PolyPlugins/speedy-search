@@ -440,7 +440,8 @@ class Background_Worker {
       ));
 
       if (!empty($query->posts)) {
-        $engine = $this->tnt->getIndex();
+        $engine  = $this->tnt->getIndex();
+        $indexed = 0;
 
         foreach ($query->posts as $post_id) {
           if (CLI::cli_reindex_in_progress()) {
@@ -462,7 +463,13 @@ class Background_Worker {
           }
 
           $progress++;
+          $indexed++;
           Utils::update_index($type, 'progress', $progress);
+        }
+
+        // A short batch means there are no remaining products, so finish now instead of waiting for an empty follow-up run.
+        if ($indexed > 0 && $indexed < $batch && !CLI::cli_reindex_in_progress()) {
+          Utils::update_index($type, 'complete', true);
         }
       } else {
         Utils::update_index($type, 'complete', true);

@@ -2,6 +2,7 @@
 
 namespace PolyPlugins\Speedy_Search\Backend\Admin;
 
+use PolyPlugins\Speedy_Search\Backend\Product_Facets;
 use PolyPlugins\Speedy_Search\Log;
 use PolyPlugins\Speedy_Search\Utils;
 
@@ -59,6 +60,8 @@ class Settings {
 		add_action('admin_menu', array($this, 'add_admin_menu'));
 		add_action('admin_init', array($this, 'register_settings'));
 		add_action('admin_init', array($this, 'load_setting_fields'));
+    add_action('update_option_speedy_search_settings_polyplugins', array($this, 'maybe_rebuild_product_facets'), 10, 2);
+    add_action('add_option_speedy_search_settings_polyplugins', array($this, 'maybe_rebuild_product_facets_on_add'), 10, 2);
     add_filter('plugin_action_links_' . plugin_basename($this->plugin), array($this, 'add_setting_link'));
     
     // $repo_enabled = Utils::get_option('repo_enabled');
@@ -752,10 +755,10 @@ class Settings {
     $sanitary_values['popular']['position'] = $popular_position;
 
     $popular_term_sources = array('manual', 'automatic', 'both');
-    $popular_term_source  = isset($input['popular']['term_source']) ? sanitize_key($input['popular']['term_source']) : 'manual';
+    $popular_term_source  = isset($input['popular']['term_source']) ? sanitize_key($input['popular']['term_source']) : 'automatic';
 
     if (!in_array($popular_term_source, $popular_term_sources, true)) {
-      $popular_term_source = 'manual';
+      $popular_term_source = 'automatic';
     }
 
     $sanitary_values['popular']['term_source'] = $popular_term_source;
@@ -1142,7 +1145,44 @@ class Settings {
       }
     }
 
+    $prev_admin_enabled = isset($prev_opts['products']['admin_enabled']) ? !empty($prev_opts['products']['admin_enabled']) : false;
+    $new_admin_enabled  = isset($sanitary_values['products']['admin_enabled']) ? !empty($sanitary_values['products']['admin_enabled']) : false;
+
+    if ($new_admin_enabled && !$prev_admin_enabled) {
+      Utils::reset_admin_products_index();
+    }
+
     return $sanitary_values;
+  }
+
+  /**
+   * Rebuild catalog facets after settings save when catalog filters are on but not ready.
+   *
+   * @param  mixed $old_value Previous settings.
+   * @param  mixed $new_value Saved settings.
+   * @return void
+   */
+  public function maybe_rebuild_product_facets($old_value, $new_value) {
+    if (!is_array($new_value) || empty($new_value['filters_catalog_enabled'])) {
+      return;
+    }
+
+    if (Product_Facets::is_ready()) {
+      return;
+    }
+
+    Product_Facets::rebuild();
+  }
+
+  /**
+   * Rebuild catalog facets when settings are first saved with catalog filters on.
+   *
+   * @param  string $option    Option name.
+   * @param  mixed  $new_value Saved settings.
+   * @return void
+   */
+  public function maybe_rebuild_product_facets_on_add($option, $new_value) {
+    $this->maybe_rebuild_product_facets(array(), $new_value);
   }
   
   /**

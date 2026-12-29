@@ -295,6 +295,39 @@ class Product_Facets {
   }
 
   /**
+   * Build the catalog choice list from current products.
+   *
+   * @return void
+   */
+  public static function rebuild() {
+    if (!class_exists('WooCommerce') || !self::is_enabled()) {
+      return;
+    }
+
+    self::begin_reindex();
+
+    $ids = get_posts(array(
+      'post_type'              => 'product',
+      'post_status'            => 'publish',
+      'posts_per_page'         => -1,
+      'fields'                 => 'ids',
+      'no_found_rows'          => true,
+      'update_post_meta_cache' => false,
+      'update_post_term_cache' => false,
+    ));
+
+    if (!is_array($ids)) {
+      $ids = array();
+    }
+
+    foreach ($ids as $post_id) {
+      self::sync_product($post_id, false);
+    }
+
+    self::finish_reindex();
+  }
+
+  /**
    * Rebuild one product's contribution from its current data.
    *
    * @param int  $post_id

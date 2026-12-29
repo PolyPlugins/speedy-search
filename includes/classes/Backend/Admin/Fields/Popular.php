@@ -215,7 +215,7 @@ class Popular {
    */
   public function popular_term_source_render() {
     $options = Utils::get_option('popular');
-    $option  = isset($options['term_source']) ? $options['term_source'] : 'manual';
+    $option  = isset($options['term_source']) ? $options['term_source'] : 'automatic';
     $choices = array(
       'manual'    => __('Manual', 'speedy-search'),
       'automatic' => __('Automatic', 'speedy-search'),
@@ -223,7 +223,7 @@ class Popular {
     );
 
     if (!isset($choices[$option])) {
-      $option = 'manual';
+      $option = 'automatic';
     }
     ?>
     <select name="speedy_search_settings_polyplugins[popular][term_source]">
@@ -231,7 +231,7 @@ class Popular {
         <option value="<?php echo esc_attr($value); ?>" <?php selected($option, $value); ?>><?php echo esc_html($label); ?></option>
       <?php endforeach; ?>
     </select>
-    <p><strong><?php esc_html_e('Manual shows terms you add and terms you approve. Automatic shows approved searches from recent history. Manual and automatic shows both, with terms you add first.', 'speedy-search'); ?></strong></p>
+    <p><strong><?php esc_html_e('Manual shows terms you add and terms you approve. Automatic shows searches from recent history. Manual and automatic shows both, with terms you add first.', 'speedy-search'); ?></strong></p>
     <?php
   }
 
