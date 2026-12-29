@@ -130,6 +130,8 @@ jQuery(document).ready(function ($) {
           tab.show();
         }
       });
+
+      $('html, body').scrollTop(0);
     });
   }
 

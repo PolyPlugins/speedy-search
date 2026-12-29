@@ -98,6 +98,7 @@ class Settings {
 
     add_submenu_page('speedy-search', __('Indexing', 'speedy-search'), __('Indexing', 'speedy-search'), 'manage_options', 'speedy-search-indexing', array($this, 'redirect_to_indexing_tab'));
     add_submenu_page('speedy-search', __('Advanced', 'speedy-search'), __('Advanced', 'speedy-search'), 'manage_options', 'speedy-search-advanced', array($this, 'redirect_to_advanced_tab'));
+    add_submenu_page('speedy-search', __('Debug', 'speedy-search'), __('Debug', 'speedy-search'), 'manage_options', 'speedy-search-debug', array($this, 'redirect_to_debug_tab'));
     // add_submenu_page('speedy-search', __('Repo', 'speedy-search'), __('Repo', 'speedy-search'), 'manage_options', 'speedy-search-repo', array($this, 'redirect_to_repo_tab'));
 	}
   
@@ -246,6 +247,7 @@ class Settings {
 	public function load_setting_fields() {
     $field_classes = array(
       'advanced'  => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Advanced',
+      'debug'     => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Debug',
       'downloads' => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Downloads',
       'exclusions' => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Exclusions',
       'filters'   => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Filters',
@@ -377,6 +379,12 @@ class Settings {
                 </li>
                 */ ?>
                 <li>
+                  <a href="javascript:void(0);" data-section="debug">
+                    <i class="bi bi-bug-fill"></i>
+                    <?php esc_html_e('Debug', 'speedy-search'); ?>
+                  </a>
+                </li>
+                <li>
                   <a href="javascript:void(0);" data-section="reindex">
                     <i class="bi bi-database-fill"></i>
                     <?php esc_html_e('Reindex', 'speedy-search'); ?>
@@ -480,6 +488,12 @@ class Settings {
                 do_settings_sections('speedy_search_repo_polyplugins');
                 ?>
               </div>
+
+              <div class="tab debug" style="display: none;">
+                <?php
+                do_settings_sections('speedy_search_debug_polyplugins');
+                ?>
+              </div>
             
               <?php
               settings_fields('speedy_search_polyplugins');
@@ -504,6 +518,12 @@ class Settings {
 
   public function redirect_to_advanced_tab() {
     wp_safe_redirect(admin_url('admin.php?page=speedy-search&tab=advanced'));
+
+    exit;
+  }
+
+  public function redirect_to_debug_tab() {
+    wp_safe_redirect(admin_url('admin.php?page=speedy-search&tab=debug'));
 
     exit;
   }
