@@ -525,7 +525,8 @@ class Utils {
    * @return array
    */
   private static function admin_product_category_names($post_id) {
-    if (function_exists('wp_get_post_terms')) {
+    // SHORTINIT loads post.php without taxonomy.php, so wp_get_post_terms exists while wp_get_object_terms does not.
+    if (function_exists('wp_get_post_terms') && function_exists('wp_get_object_terms')) {
       $terms = wp_get_post_terms($post_id, 'product_cat', array('fields' => 'names'));
 
       if (is_array($terms) && !is_wp_error($terms)) {

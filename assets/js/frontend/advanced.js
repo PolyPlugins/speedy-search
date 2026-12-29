@@ -1034,6 +1034,15 @@ jQuery(document).ready(function ($) {
       e.preventDefault();
       clearProductFilters($container.find('.snappy-product-filters'));
       updateResetFiltersState($container.find('.snappy-product-filters'));
+
+      let query = $.trim($container.find(selector).val());
+
+      // A typed search already has the unfiltered hits in latest_results, so re-render those instead of replacing them with latest.
+      if (query.length >= characters) {
+        renderSections($container, latest_results);
+        return;
+      }
+
       fetchCatalogProducts($container);
     });
 

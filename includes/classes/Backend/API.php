@@ -272,6 +272,13 @@ class API {
   public function get_search(WP_REST_Request $request) {
     $get_search_query = $request->get_param('search');
     $search_query     = $get_search_query ? sanitize_text_field($get_search_query) : '';
+
+    if ($search_query === '') {
+      return new WP_REST_Response(array(
+        'error' => 'Search query is required.'
+      ), 400);
+    }
+
     $expanded_query   = $this->expand_search_query($search_query);
     $search_key       = strtolower(trim($expanded_query));
     $posts_title_only_search      = $this->is_title_only_search_enabled('posts');
@@ -437,16 +444,7 @@ class API {
       return new WP_REST_Response($cached_results, 200);
     }
 
-    // Get TNTSearch instance
-    $tnt = TNTSearch::get_instance()->tnt();
-
-    $index_name = Utils::get_index_name('post');
-
-    $tnt->selectIndex($index_name);
-    $tnt->fuzziness(true);
-
-    // Perform the search
-    $results = $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $search_query);
+    $results = $this->search_index('post', $expanded_query, $result_limit, $boolean_search, $search_query);
 
     if (empty($results['ids'])) {
       return new WP_REST_Response([], 200); // No results found
@@ -526,16 +524,7 @@ class API {
       return new WP_REST_Response($cached_results, 200);
     }
 
-    // Get TNTSearch instance
-    $tnt = TNTSearch::get_instance()->tnt();
-    
-    $index_name = Utils::get_index_name('page');
-
-    $tnt->selectIndex($index_name);
-    $tnt->fuzziness(true);
-
-    // Perform the search
-    $results = $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $search_query);
+    $results = $this->search_index('page', $expanded_query, $result_limit, $boolean_search, $search_query);
 
     if (empty($results['ids'])) {
       return new WP_REST_Response([], 200); // No results found
@@ -624,16 +613,7 @@ class API {
       return new WP_REST_Response($cached_results, 200);
     }
 
-    // Get TNTSearch instance
-    $tnt = TNTSearch::get_instance()->tnt();
-    
-    $index_name = Utils::get_index_name('product');
-    
-    $tnt->selectIndex($index_name);
-    $tnt->fuzziness(true);
-
-    // Perform the search
-    $results = $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $search_query);
+    $results = $this->search_index('product', $expanded_query, $result_limit, $boolean_search, $search_query);
 
     if (empty($results['ids'])) {
       return new WP_REST_Response([], 200); // No results found
@@ -811,16 +791,7 @@ class API {
       return new WP_REST_Response($cached_results, 200);
     }
 
-    // Get TNTSearch instance
-    $tnt = TNTSearch::get_instance()->tnt();
-    
-    $index_name = Utils::get_index_name('download');
-
-    $tnt->selectIndex($index_name);
-    $tnt->fuzziness(true);
-
-    // Perform the search
-    $results = $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $search_query);
+    $results = $this->search_index('download', $expanded_query, $result_limit, $boolean_search, $search_query);
 
     if (empty($results['ids'])) {
       return new WP_REST_Response([], 200); // No results found
@@ -901,16 +872,7 @@ class API {
       return new WP_REST_Response($cached_results, 200);
     }
 
-    // Get TNTSearch instance
-    $tnt = TNTSearch::get_instance()->tnt();
-    
-    $index_name = Utils::get_index_name('shop_order');
-    
-    $tnt->selectIndex($index_name);
-    $tnt->fuzziness(true);
-
-    // Perform the search
-    $results    = $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $search_query);
+    $results    = $this->search_index('shop_order', $expanded_query, $result_limit, $boolean_search, $search_query);
     $result_ids = isset($results['ids']) ? array_map('absint', $results['ids']) : array();
 
     if (empty($result_ids)) {
@@ -1787,6 +1749,34 @@ class API {
     }
 
     return !empty($options['boolean_search']);
+  }
+
+  /**
+   * Run a TNT index search, returning no hits if the index is missing during a reindex.
+   *
+   * @param string $post_type         Indexed post type.
+   * @param string $expanded_query    Query after synonym expansion.
+   * @param int    $result_limit      Max results.
+   * @param bool   $boolean_search    Settings flag.
+   * @param string $user_search_query Raw user query.
+   * @return array
+   */
+  private function search_index($post_type, $expanded_query, $result_limit, $boolean_search, $user_search_query) {
+    $tnt        = TNTSearch::get_instance()->tnt();
+    $index_name = Utils::get_index_name($post_type);
+
+    try {
+      $tnt->selectIndex($index_name);
+      $tnt->fuzziness(true);
+
+      return $this->perform_tnt_search($tnt, $expanded_query, $result_limit, $boolean_search, $user_search_query);
+    } catch (\Throwable $e) {
+      Log::error(sprintf('Search index "%s" is unavailable: %s', $index_name, $e->getMessage()));
+
+      return array(
+        'ids' => array(),
+      );
+    }
   }
 
   /**

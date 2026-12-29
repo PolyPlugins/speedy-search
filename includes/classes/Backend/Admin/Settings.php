@@ -1163,6 +1163,9 @@ class Settings {
    * @return void
    */
   public function maybe_rebuild_product_facets($old_value, $new_value) {
+    // Result limit and other search settings are not part of every cache key, so a save must drop cached REST payloads.
+    Utils::clear_api_cache();
+
     if (!is_array($new_value) || empty($new_value['filters_catalog_enabled'])) {
       return;
     }
