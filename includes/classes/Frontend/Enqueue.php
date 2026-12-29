@@ -94,7 +94,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_styles() {
-    wp_enqueue_style('style', plugins_url('/css/frontend/style.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('style', plugins_url('/assets/css/frontend/style.css', $this->plugin), array(), $this->version);
   }
   
   /**
@@ -166,7 +166,7 @@ class Enqueue {
   private function enqueue_selector_search() {
     // Fallback to default search when indexing
     if (!$this->is_indexing) {
-      wp_enqueue_script('snappy-search-selector', plugins_url('/js/frontend/selector.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+      wp_enqueue_script('snappy-search-selector', plugins_url('/assets/js/frontend/selector.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
       wp_localize_script(
         'snappy-search-selector',
         'snappy_search_object',
@@ -193,7 +193,7 @@ class Enqueue {
   private function enqueue_shortcode_search() {
     // Fallback to default search when indexing
     if (!$this->is_indexing) {
-      wp_enqueue_script('snappy-search-shortcode', plugins_url('/js/frontend/shortcode.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+      wp_enqueue_script('snappy-search-shortcode', plugins_url('/assets/js/frontend/shortcode.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
       wp_localize_script(
         'snappy-search-shortcode',
         'snappy_search_object',
@@ -224,7 +224,7 @@ class Enqueue {
       $page_template = get_page_template_slug();
 
       if (str_contains($page_template, 'stacked')) {
-        wp_enqueue_script('snappy-search-advanced-stacked', plugins_url('/js/frontend/advanced-stacked.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+        wp_enqueue_script('snappy-search-advanced-stacked', plugins_url('/assets/js/frontend/advanced-stacked.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
         wp_localize_script(
           'snappy-search-advanced-stacked',
           'snappy_search_object',
@@ -237,7 +237,7 @@ class Enqueue {
         );
         wp_set_script_translations('snappy-search-advanced-stacked', 'speedy-search', plugin_dir_path($this->plugin) . '/languages/');
       } else {
-        wp_enqueue_script('snappy-search-advanced', plugins_url('/js/frontend/advanced.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+        wp_enqueue_script('snappy-search-advanced', plugins_url('/assets/js/frontend/advanced.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
         wp_localize_script(
           'snappy-search-advanced',
           'snappy_search_object',
@@ -262,7 +262,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_popular_search() {
-    wp_enqueue_script('snappy-search-analytics', plugins_url('/js/frontend/analytics.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('snappy-search-analytics', plugins_url('/assets/js/frontend/analytics.js', $this->plugin), array('jquery'), $this->version, true);
     wp_localize_script(
       'snappy-search-analytics',
       'snappy_search_analytics_object',

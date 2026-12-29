@@ -55,7 +55,7 @@ class Enqueue {
     if ($hook_suffix === 'toplevel_page_speedy-search') {
       Log::debug('Snappy Search admin assets enqueued.');
 
-      wp_enqueue_style('speedy-search-terms', plugins_url('/css/backend/terms.css', $this->plugin), array(), $this->version);
+      wp_enqueue_style('speedy-search-terms', plugins_url('/assets/css/backend/terms.css', $this->plugin), array(), $this->version);
       $this->enqueue_styles();
       $this->enqueue_scripts();
       $this->enqueue_wordpress();
@@ -96,7 +96,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_dismiss_notices() {
-    wp_enqueue_script('speedy-search-dismiss-notices', plugins_url('/js/backend/dismiss-notices.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('speedy-search-dismiss-notices', plugins_url('/assets/js/backend/dismiss-notices.js', $this->plugin), array('jquery'), $this->version, true);
     wp_localize_script(
       'speedy-search-dismiss-notices',
       'speedy_search_object',
@@ -113,11 +113,11 @@ class Enqueue {
    * @return void
    */
   private function enqueue_styles() {
-    wp_enqueue_style('speedy-search-settings', plugins_url('/css/backend/settings.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('bootstrap', plugins_url('/css/backend/bootstrap-wrapper.min.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('bootstrap-icons', plugins_url('/css/bootstrap-icons.min.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('select2', plugins_url('/css/backend/select2.min.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('sweetalert2', plugins_url('/css/backend/sweetalert2.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('speedy-search-settings', plugins_url('/assets/css/backend/settings.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('bootstrap', plugins_url('/assets/css/backend/bootstrap-wrapper.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('bootstrap-icons', plugins_url('/assets/css/bootstrap-icons.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('select2', plugins_url('/assets/css/backend/select2.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('sweetalert2', plugins_url('/assets/css/backend/sweetalert2.min.css', $this->plugin), array(), $this->version);
   }
   
   /**
@@ -126,7 +126,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_scripts() {
-    wp_enqueue_script('speedy-search-settings', plugins_url('/js/backend/settings.js', $this->plugin), array('jquery', 'jquery-ui-sortable', 'wp-color-picker', 'wp-i18n'), $this->version, true);
+    wp_enqueue_script('speedy-search-settings', plugins_url('/assets/js/backend/settings.js', $this->plugin), array('jquery', 'jquery-ui-sortable', 'wp-color-picker', 'wp-i18n'), $this->version, true);
     wp_localize_script(
       'speedy-search-settings',
       'snappy_search_object',
@@ -136,9 +136,9 @@ class Enqueue {
       )
     );
     wp_set_script_translations('speedy-search-settings', 'speedy-search', plugin_dir_path($this->plugin) . '/languages/');
-    wp_enqueue_script('bootstrap', plugins_url('/js/bootstrap.min.js', $this->plugin), array('jquery', 'wp-color-picker'), $this->version, true);
-    wp_enqueue_script('select2', plugins_url('/js/backend/select2.min.js', $this->plugin), array('jquery'), $this->version, true);
-    wp_enqueue_script('sweetalert2', plugins_url('/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('bootstrap', plugins_url('/assets/js/bootstrap.min.js', $this->plugin), array('jquery', 'wp-color-picker'), $this->version, true);
+    wp_enqueue_script('select2', plugins_url('/assets/js/backend/select2.min.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('sweetalert2', plugins_url('/assets/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
   }
   
   /**
@@ -147,9 +147,9 @@ class Enqueue {
    * @return void
    */
   private function enqueue_repo_search_styles() {
-    wp_enqueue_style('speedy-search-settings', plugins_url('/css/backend/repo.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('bootstrap', plugins_url('/css/backend/bootstrap-wrapper.min.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('bootstrap-icons', plugins_url('/css/bootstrap-icons.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('speedy-search-settings', plugins_url('/assets/css/backend/repo.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('bootstrap', plugins_url('/assets/css/backend/bootstrap-wrapper.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('bootstrap-icons', plugins_url('/assets/css/bootstrap-icons.min.css', $this->plugin), array(), $this->version);
   }
   
   /**
@@ -158,9 +158,9 @@ class Enqueue {
    * @return void
    */
   private function enqueue_repo_search_scripts() {
-    wp_enqueue_script('speedy-search-settings', plugins_url('/js/backend/repo.js', $this->plugin), array('jquery', 'wp-color-picker', 'wp-i18n'), $this->version, true);
-    wp_enqueue_script('bootstrap', plugins_url('/js/bootstrap.min.js', $this->plugin), array('jquery', 'wp-color-picker'), $this->version, true);
-    wp_enqueue_script('select2', plugins_url('/js/backend/select2.min.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('speedy-search-settings', plugins_url('/assets/js/backend/repo.js', $this->plugin), array('jquery', 'wp-color-picker', 'wp-i18n'), $this->version, true);
+    wp_enqueue_script('bootstrap', plugins_url('/assets/js/bootstrap.min.js', $this->plugin), array('jquery', 'wp-color-picker'), $this->version, true);
+    wp_enqueue_script('select2', plugins_url('/assets/js/backend/select2.min.js', $this->plugin), array('jquery'), $this->version, true);
   }
 
   /**
@@ -173,8 +173,8 @@ class Enqueue {
       return;
     }
 
-    wp_enqueue_style('speedy-search-orders', plugins_url('/css/backend/orders.css', $this->plugin), array(), $this->version);
-    wp_enqueue_style('sweetalert2', plugins_url('/css/backend/sweetalert2.min.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('speedy-search-orders', plugins_url('/assets/css/backend/orders.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('sweetalert2', plugins_url('/assets/css/backend/sweetalert2.min.css', $this->plugin), array(), $this->version);
   }
   
   /**
@@ -189,7 +189,7 @@ class Enqueue {
 
     $options = get_option('speedy_search_settings_polyplugins');
 
-    wp_enqueue_script('speedy-search-orders', plugins_url('/js/backend/orders.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+    wp_enqueue_script('speedy-search-orders', plugins_url('/assets/js/backend/orders.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
     wp_localize_script(
       'speedy-search-orders',
       'speedy_search_object',
@@ -201,7 +201,7 @@ class Enqueue {
       )
     );
     wp_set_script_translations('speedy-search-orders', 'speedy-search', plugin_dir_path($this->plugin) . '/languages/');
-    wp_enqueue_script('sweetalert2', plugins_url('/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('sweetalert2', plugins_url('/assets/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
   }
 
   /**
@@ -216,7 +216,7 @@ class Enqueue {
 
     $options = get_option('speedy_search_settings_polyplugins');
 
-    wp_enqueue_script('speedy-search-products-admin', plugins_url('/js/backend/products-admin.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('speedy-search-products-admin', plugins_url('/assets/js/backend/products-admin.js', $this->plugin), array('jquery'), $this->version, true);
     wp_localize_script(
       'speedy-search-products-admin',
       'speedy_search_object',
@@ -226,7 +226,7 @@ class Enqueue {
         'endpoints' => Utils::get_api_endpoints(),
       )
     );
-    wp_enqueue_script('sweetalert2', plugins_url('/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('sweetalert2', plugins_url('/assets/js/backend/sweetalert2.all.min.js', $this->plugin), array('jquery'), $this->version, true);
   }
   
   /**
