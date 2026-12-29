@@ -28,6 +28,8 @@ class Notices {
   }
 
   public function maybe_show_notice() {
+    $this->maybe_show_standalone_search_notice();
+
     $is_dismissed = get_option('speedy_search_notice_dismissed_polyplugins');
 
     if ($is_dismissed) {
@@ -68,6 +70,66 @@ class Notices {
 
     $this->maybe_show_sqlite_notice();
     $this->maybe_show_catalog_facets_notice();
+  }
+
+  /**
+   * Warn when the standalone search.php file does not match the plugin version.
+   *
+   * @return void
+   */
+  public function maybe_show_standalone_search_notice() {
+    if (!current_user_can('manage_options')) {
+      return;
+    }
+
+    $search_file = ABSPATH . 'search.php';
+
+    if (!file_exists($search_file)) {
+      return;
+    }
+
+    $standalone_version = $this->get_standalone_search_version($search_file);
+
+    if ($standalone_version === $this->version) {
+      return;
+    }
+
+    ?>
+    <div class="notice notice-warning speedy-search">
+      <p>
+        <?php
+        echo esc_html(
+          sprintf(
+            /* translators: 1: standalone search version or unknown, 2: plugin version */
+            __('Standalone Snappy Search is out of date. Update search.php to version %2$s. The current standalone version is %1$s.', 'speedy-search'),
+            $standalone_version !== '' ? $standalone_version : __('unknown', 'speedy-search'),
+            $this->version
+          )
+        );
+        ?>
+      </p>
+    </div>
+    <?php
+  }
+
+  /**
+   * Read the VERSION constant from the standalone search.php file.
+   *
+   * @param  string $search_file Full path to search.php.
+   * @return string
+   */
+  private function get_standalone_search_version($search_file) {
+    $contents = file_get_contents($search_file);
+
+    if ($contents === false) {
+      return '';
+    }
+
+    if (preg_match("/const VERSION = '([^']+)'/", $contents, $matches)) {
+      return $matches[1];
+    }
+
+    return '';
   }
 
   /**

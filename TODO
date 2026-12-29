@@ -11,20 +11,9 @@
 # General
 [ ] Fields lets you enable / disable them and sort them.
 [ ] Update settings style to new design
-
-# 1.8.0
-[X] Add options to disable various parts of search result like star rating, price, excerpt, etc.
-[X] Bulk edit negative terms for products
-[X] Faucet handling
-[X] Popular term placement
-[X] Popular term approval / autoapproval if matches term
-[X] Add time took to fetch results (default off)
-[X] Add search to admin product search in admin
-[X] Add clear filters to mobile and make sure it only shows active to click when filters are set
 [ ] Add option for pagination
 [ ] Make when search contains exclusions where you can do comma separate
 [ ] Add option to automatically remove spaces from synonyms and exlusions make it enable or disable
-
 [ ] Show sale price (also add handling for overrides)
 [ ] Add support for indexing custom fields (ACF)
 [ ] Add utils for version and plugin_dir_url using static property to cache
@@ -32,15 +21,6 @@
 [ ] Setting to adjust position (sorting) of filters
 [ ] Maybe add category badge to search results
 [ ] Maybe Add title based mispelling checker
-[ ] Update Readme
-[ ] Update Screenshots
-[ ] Scan Standalone Snappy Search API
-[ ] Disable Standalone Snappy Search API to test regular API
-[ ] Plugin Scan
-[ ] Add new version to updater
-[ ] Add new version to Standalone Snappy Search API
-
-# General
 [ ] Add drag and drop option to sort fields to change how results show
 [ ] Add an option to allow TNTSearch to connect to a separate database for those that want to optimize for even more performance
 [ ] When a product has variations have a popup list all the options to choose from
@@ -59,6 +39,16 @@
 
 # Brainstorm
 [ ] We want to add integration with our Admin Instant Search plugin, but we need to consider just adding the functionality into Snappy Search to reduce the overhead of managing another plugin.
+
+# 1.8.0
+[X] Add options to disable various parts of search result like star rating, price, excerpt, etc.
+[X] Bulk edit negative terms for products
+[X] Faucet handling
+[X] Popular term placement
+[X] Popular term approval / autoapproval if matches term
+[X] Add time took to fetch results (default off)
+[X] Add search to admin product search in admin
+[X] Add clear filters to mobile and make sure it only shows active to click when filters are set
 
 # 1.7.0
 [X] Add option to exclude terms from search
