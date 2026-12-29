@@ -479,11 +479,18 @@ class Utils {
           $sku = (string) $product->get_sku();
         }
       }
+    } else {
+      // SHORTINIT never loads WooCommerce, so the REST row has to be rebuilt from meta.
+      $featured = self::admin_product_is_featured($post_id);
     }
 
     if ($price_html === '') {
-      $price      = get_post_meta($post_id, '_price', true);
-      $price_html = is_scalar($price) ? (string) $price : '';
+      if (function_exists('wc_get_product')) {
+        $price      = get_post_meta($post_id, '_price', true);
+        $price_html = is_scalar($price) ? (string) $price : '';
+      } else {
+        $price_html = self::admin_product_price_html($post_id);
+      }
     }
 
     if (function_exists('wp_kses_post')) {
@@ -495,6 +502,11 @@ class Utils {
 
     if (function_exists('get_edit_post_link')) {
       $edit_link = (string) get_edit_post_link($post_id, 'raw');
+    }
+
+    // SHORTINIT has no product post type, so get_edit_post_link() returns empty.
+    if ($edit_link === '' && function_exists('admin_url') && (!function_exists('current_user_can') || current_user_can('edit_post', $post_id))) {
+      $edit_link = admin_url('post.php?post=' . (int) $post_id . '&action=edit');
     }
 
     $stock_labels = array(
@@ -573,7 +585,339 @@ class Utils {
 
     $attachment = get_post($thumb_id);
 
-    return ($attachment && !empty($attachment->guid)) ? $attachment->guid : '';
+    if (!$attachment || empty($attachment->guid)) {
+      return '';
+    }
+
+    $metadata = get_post_meta($thumb_id, '_wp_attachment_metadata', true);
+
+    // REST uses the thumbnail size, so SHORTINIT should not fall back to the full image.
+    $url = $attachment->guid;
+
+    if (is_array($metadata) && !empty($metadata['sizes']['thumbnail']['file'])) {
+      $url = str_replace(wp_basename($attachment->guid), $metadata['sizes']['thumbnail']['file'], $attachment->guid);
+    }
+
+    if (function_exists('set_url_scheme')) {
+      $url = set_url_scheme($url);
+    }
+
+    return $url;
+  }
+
+  /**
+   * Featured flag for SHORTINIT, where WooCommerce is not loaded.
+   *
+   * @param int $post_id Product ID.
+   * @return bool
+   */
+  private static function admin_product_is_featured($post_id) {
+    if (get_post_meta($post_id, '_featured', true) === 'yes') {
+      return true;
+    }
+
+    return in_array('featured', self::admin_product_term_slugs($post_id, 'product_visibility'), true);
+  }
+
+  /**
+   * Price HTML for SHORTINIT, matching the kses-filtered WooCommerce markup REST returns.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_price_html($post_id) {
+    $product_type = self::admin_product_type($post_id);
+
+    if ($product_type === 'variable') {
+      return self::admin_product_variable_price_html($post_id);
+    }
+
+    if ($product_type === 'grouped') {
+      return self::admin_product_grouped_price_html($post_id);
+    }
+
+    $regular_price = get_post_meta($post_id, '_regular_price', true);
+    $sale_price    = get_post_meta($post_id, '_sale_price', true);
+    $price         = get_post_meta($post_id, '_price', true);
+
+    if ($price === '' || $price === null || $price === false) {
+      return '';
+    }
+
+    if (self::admin_product_is_on_sale($post_id, $regular_price, $sale_price)) {
+      return self::admin_product_sale_price_html($regular_price, $price);
+    }
+
+    return self::admin_product_format_price($price);
+  }
+
+  /**
+   * Variable product price HTML from child variation prices.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_variable_price_html($post_id) {
+    $prices         = array();
+    $regular_prices = array();
+    $on_sale        = false;
+
+    foreach (self::admin_product_child_ids($post_id, 'product_variation') as $variation_id) {
+      $price = get_post_meta($variation_id, '_price', true);
+
+      if ($price === '' || $price === null || $price === false) {
+        continue;
+      }
+
+      $regular_price = get_post_meta($variation_id, '_regular_price', true);
+      $sale_price    = get_post_meta($variation_id, '_sale_price', true);
+      $prices[]         = (float) $price;
+      $regular_prices[] = ($regular_price === '' || $regular_price === null || $regular_price === false) ? (float) $price : (float) $regular_price;
+
+      if (self::admin_product_is_on_sale($variation_id, $regular_price, $sale_price)) {
+        $on_sale = true;
+      }
+    }
+
+    if (empty($prices)) {
+      return '';
+    }
+
+    $min_price     = min($prices);
+    $max_price     = max($prices);
+    $min_reg_price = min($regular_prices);
+    $max_reg_price = max($regular_prices);
+
+    if ($min_price !== $max_price) {
+      return self::admin_product_price_range_html($min_price, $max_price);
+    }
+
+    if ($min_reg_price === $max_reg_price && $on_sale) {
+      return self::admin_product_sale_price_html($max_reg_price, $min_price);
+    }
+
+    return self::admin_product_format_price($min_price);
+  }
+
+  /**
+   * Grouped product price HTML from child product prices.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_grouped_price_html($post_id) {
+    $children = get_post_meta($post_id, '_children', true);
+    $prices   = array();
+
+    if (!is_array($children)) {
+      $children = array();
+    }
+
+    foreach ($children as $child_id) {
+      $price = get_post_meta((int) $child_id, '_price', true);
+
+      if ($price === '' || $price === null || $price === false) {
+        continue;
+      }
+
+      $prices[] = (float) $price;
+    }
+
+    if (empty($prices)) {
+      return '';
+    }
+
+    $min_price = min($prices);
+    $max_price = max($prices);
+
+    if ($min_price !== $max_price) {
+      return self::admin_product_price_range_html($min_price, $max_price);
+    }
+
+    return self::admin_product_format_price($min_price);
+  }
+
+  /**
+   * Child post IDs for a product.
+   *
+   * @param int    $post_id   Parent product ID.
+   * @param string $post_type Child post type.
+   * @return array
+   */
+  private static function admin_product_child_ids($post_id, $post_type) {
+    global $wpdb;
+
+    $ids = $wpdb->get_col($wpdb->prepare(
+      "SELECT ID FROM %i WHERE post_parent = %d AND post_type = %s AND post_status IN ('publish', 'private') ORDER BY menu_order ASC, ID ASC",
+      $wpdb->posts,
+      $post_id,
+      $post_type
+    ));
+
+    return is_array($ids) ? array_map('absint', $ids) : array();
+  }
+
+  /**
+   * Whether a product sale price is currently active.
+   *
+   * @param int    $post_id       Product ID.
+   * @param mixed  $regular_price Regular price.
+   * @param mixed  $sale_price    Sale price.
+   * @return bool
+   */
+  private static function admin_product_is_on_sale($post_id, $regular_price, $sale_price) {
+    if ($sale_price === '' || $sale_price === null || $sale_price === false || !is_numeric($sale_price)) {
+      return false;
+    }
+
+    if (is_numeric($regular_price) && (float) $sale_price >= (float) $regular_price) {
+      return false;
+    }
+
+    $now       = time();
+    $date_from = get_post_meta($post_id, '_sale_price_dates_from', true);
+    $date_to   = get_post_meta($post_id, '_sale_price_dates_to', true);
+
+    if ($date_from !== '' && $date_from !== null && (int) $date_from > $now) {
+      return false;
+    }
+
+    if ($date_to !== '' && $date_to !== null && (int) $date_to > 0 && (int) $date_to < $now) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Format a price with the same markup REST returns after kses.
+   *
+   * @param mixed $price        Price amount.
+   * @param bool  $aria_hidden  Whether to mark the amount aria-hidden.
+   * @return string
+   */
+  private static function admin_product_format_price($price, $aria_hidden = false) {
+    $decimals           = (int) get_option('woocommerce_price_num_decimals', 2);
+    $decimal_separator  = (string) get_option('woocommerce_price_decimal_sep', '.');
+    $thousand_separator = (string) get_option('woocommerce_price_thousand_sep', ',');
+    $price_format       = (string) get_option('woocommerce_price_format', '');
+    $currency           = (string) get_option('woocommerce_currency', 'USD');
+    $symbol             = self::admin_product_currency_symbol($currency);
+
+    if ($decimals < 0) {
+      $decimals = 2;
+    }
+
+    if ($decimal_separator === '') {
+      $decimal_separator = '.';
+    }
+
+    if ($price_format === '') {
+      $price_format = '%1$s%2$s';
+    }
+
+    $formatted_price = sprintf($price_format, '<span class="woocommerce-Price-currencySymbol" dir="auto">' . $symbol . '</span>', number_format((float) $price, $decimals, $decimal_separator, $thousand_separator));
+    $aria            = $aria_hidden ? ' aria-hidden="true"' : '';
+
+    return '<span' . $aria . ' class="woocommerce-Price-amount amount">' . $formatted_price . '</span>';
+  }
+
+  /**
+   * Sale price HTML matching WooCommerce after kses.
+   *
+   * @param mixed $regular_price Regular price.
+   * @param mixed $sale_price    Sale price.
+   * @return string
+   */
+  private static function admin_product_sale_price_html($regular_price, $sale_price) {
+    $formatted_regular_price = self::admin_product_format_price($regular_price);
+    $formatted_sale_price    = self::admin_product_format_price($sale_price);
+    $price                   = '<del aria-hidden="true">' . $formatted_regular_price . '</del> ';
+    $price                  .= '<span class="screen-reader-text">Original price was: ' . wp_strip_all_tags($formatted_regular_price) . '.</span>';
+    $price                  .= '<ins aria-hidden="true">' . $formatted_sale_price . '</ins>';
+    $price                  .= '<span class="screen-reader-text">Current price is: ' . wp_strip_all_tags($formatted_sale_price) . '.</span>';
+
+    return $price;
+  }
+
+  /**
+   * Price range HTML matching WooCommerce after kses.
+   *
+   * @param mixed $from Lowest price.
+   * @param mixed $to   Highest price.
+   * @return string
+   */
+  private static function admin_product_price_range_html($from, $to) {
+    $price  = self::admin_product_format_price($from, true) . ' <span aria-hidden="true">&ndash;</span> ' . self::admin_product_format_price($to, true);
+    $price .= '<span class="screen-reader-text">Price range: ' . wp_strip_all_tags(self::admin_product_format_price($from)) . ' through ' . wp_strip_all_tags(self::admin_product_format_price($to)) . '</span>';
+
+    return $price;
+  }
+
+  /**
+   * Currency symbol HTML used in WooCommerce price markup.
+   *
+   * @param string $currency Currency code.
+   * @return string
+   */
+  private static function admin_product_currency_symbol($currency) {
+    $symbols = array(
+      'USD' => '&#36;',
+      'EUR' => '&euro;',
+      'GBP' => '&pound;',
+    );
+
+    if (isset($symbols[$currency])) {
+      return $symbols[$currency];
+    }
+
+    return '&#36;';
+  }
+
+  /**
+   * Product type slug, defaulting to simple.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_type($post_id) {
+    $types = self::admin_product_term_slugs($post_id, 'product_type');
+
+    return !empty($types[0]) ? $types[0] : 'simple';
+  }
+
+  /**
+   * Taxonomy slugs for a product, with a SHORTINIT SQL fallback.
+   *
+   * @param int    $post_id  Product ID.
+   * @param string $taxonomy Taxonomy name.
+   * @return array
+   */
+  private static function admin_product_term_slugs($post_id, $taxonomy) {
+    if (function_exists('wp_get_post_terms') && function_exists('wp_get_object_terms')) {
+      $terms = wp_get_post_terms($post_id, $taxonomy, array('fields' => 'slugs'));
+
+      if (is_array($terms) && !is_wp_error($terms)) {
+        return array_map('strval', $terms);
+      }
+    }
+
+    global $wpdb;
+
+    if (!isset($wpdb->term_relationships, $wpdb->term_taxonomy, $wpdb->terms)) {
+      return array();
+    }
+
+    $rows = $wpdb->get_col($wpdb->prepare(
+      "SELECT t.slug FROM %i tr INNER JOIN %i tt ON tr.term_taxonomy_id = tt.term_taxonomy_id INNER JOIN %i t ON tt.term_id = t.term_id WHERE tr.object_id = %d AND tt.taxonomy = %s",
+      $wpdb->term_relationships,
+      $wpdb->term_taxonomy,
+      $wpdb->terms,
+      $post_id,
+      $taxonomy
+    ));
+
+    return is_array($rows) ? array_map('strval', $rows) : array();
   }
 
   /**

@@ -948,6 +948,14 @@ class API {
       ), 400);
     }
 
+    $max_characters = Utils::get_option('max_characters') ?: 100;
+
+    if (strlen($search_query) > $max_characters) {
+      return new WP_REST_Response(array(
+        'error' => 'Too many characters in search query.'
+      ), 400);
+    }
+
     $expanded_query = $this->expand_search_query($search_query);
     $cache_key      = 'speedy_search_admin_products_' . md5($expanded_query . '|' . (int) $boolean_search . '|' . $per_page . '|' . $page);
     $cached_results = Utils::get_api_cache($cache_key);
