@@ -84,6 +84,12 @@ class Enqueue {
    * @return void
    */
   public function enqueue() {
+    $enabled = isset($this->options['enabled']) ? $this->options['enabled'] : false;
+
+    if (!$enabled) {
+      return;
+    }
+
     $this->enqueue_styles();
     $this->enqueue_scripts();
   }

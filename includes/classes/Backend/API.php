@@ -393,7 +393,7 @@ class API {
   public function get_posts(WP_REST_Request $request) {
 		$options          = Utils::get_option('posts');
 		$result_limit     = isset($options['result_limit']) ? $options['result_limit'] : 10;
-		$max_characters   = isset($options['max_characters']) ? $options['max_characters'] : 100;
+		$max_characters   = Utils::get_option('max_characters') ?: 100;
     $title_only_search  = $this->is_title_only_search_enabled('posts');
     $boolean_search     = $this->is_boolean_search_enabled('posts');
     $get_search_query = $request->get_param('search');
@@ -482,7 +482,7 @@ class API {
   public function get_pages(WP_REST_Request $request) {
 		$options          = Utils::get_option('pages');
 		$result_limit     = isset($options['result_limit']) ? $options['result_limit'] : 10;
-		$max_characters   = isset($options['max_characters']) ? $options['max_characters'] : 100;
+		$max_characters   = Utils::get_option('max_characters') ?: 100;
     $title_only_search = $this->is_title_only_search_enabled('pages');
     $boolean_search    = $this->is_boolean_search_enabled('pages');
     $get_search_query = $request->get_param('search');
@@ -571,7 +571,7 @@ class API {
   public function get_products(WP_REST_Request $request) {
 		$options          = Utils::get_option('products');
 		$result_limit     = isset($options['result_limit']) ? $options['result_limit'] : 10;
-		$max_characters   = isset($options['max_characters']) ? $options['max_characters'] : 100;
+		$max_characters   = Utils::get_option('max_characters') ?: 100;
     $out_of_stock_last = isset($options['out_of_stock_last']) ? (bool) $options['out_of_stock_last'] : false;
     $top_sellers_first = !empty($options['top_sellers_first']);
     $sort_by_rating    = !isset($options['sort_by_rating']) || !empty($options['sort_by_rating']);
@@ -767,7 +767,7 @@ class API {
   public function get_downloads(WP_REST_Request $request) {
 		$options          = Utils::get_option('downloads');
 		$result_limit     = isset($options['result_limit']) ? $options['result_limit'] : 10;
-		$max_characters   = isset($options['max_characters']) ? $options['max_characters'] : 100;
+		$max_characters   = Utils::get_option('max_characters') ?: 100;
     $title_only_search = $this->is_title_only_search_enabled('downloads');
     $boolean_search    = $this->is_boolean_search_enabled('downloads');
     $get_search_query = $request->get_param('search');
@@ -858,7 +858,7 @@ class API {
   public function get_orders(WP_REST_Request $request) {
 		$options          = Utils::get_option('orders');
 		$result_limit     = isset($options['result_limit']) ? $options['result_limit'] : 100;
-		$max_characters   = isset($options['max_characters']) ? $options['max_characters'] : 100;
+		$max_characters   = Utils::get_option('max_characters') ?: 100;
     $boolean_search   = $this->is_boolean_search_enabled('orders');
     $get_search_query = $request->get_param('search');
     $search_query     = $get_search_query ? sanitize_text_field($get_search_query) : '';
