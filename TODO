@@ -1,7 +1,19 @@
 # Update Checklist
 [ ] Check for TNTSearch update
 [ ] Update Readme
+[ ] Update GDPR
 [ ] Update Screenshots
+[ ] Scan Standalone Snappy Search API
+[ ] Disable Standalone Snappy Search API to test regular API
+[ ] Plugin Scan
+[ ] Add new version to updater
+[ ] Add new version to Standalone Snappy Search API
+
+# 1.8.0
+[X] Check for TNTSearch update
+[ ] Update Readme
+[ ] Update GDPR
+[X] Update Screenshots
 [ ] Scan Standalone Snappy Search API
 [ ] Disable Standalone Snappy Search API to test regular API
 [ ] Plugin Scan
@@ -12,6 +24,7 @@
 [ ] Fields lets you enable / disable them and sort them.
 [ ] Clean up unused vars
 [ ] Update settings style to new design
+[ ] Integration with WP Consent API
 [ ] Add option for pagination
 [ ] Make when search contains exclusions where you can do comma separate
 [ ] Add option to automatically remove spaces from synonyms and exlusions make it enable or disable

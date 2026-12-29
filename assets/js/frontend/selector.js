@@ -332,9 +332,9 @@ jQuery(document).ready(function ($) {
         if (showResultPart('show_result_image') && item.thumbnail) {
           imageHTML =
             '<img src="' +
-            item.thumbnail +
+            escapeFilterText(item.thumbnail) +
             '" alt="' +
-            item.title +
+            escapeFilterText(item.title) +
             '" class="image-result">';
         }
 
@@ -344,7 +344,7 @@ jQuery(document).ready(function ($) {
 
         if (showResultPart('show_result_price') && item.price) {
           price =
-            '<p class="price-result">' + currency + item.price + "</p>";
+            '<p class="price-result">' + escapeFilterText(currency) + escapeFilterText(item.price) + "</p>";
         }
 
         if (showResultPart('show_result_rating') && item.rating && endpoint === 'product') {
@@ -364,7 +364,7 @@ jQuery(document).ready(function ($) {
           let actionUrl = item.is_variable ? item.permalink : getCurrentAddToCartUrl(item.id);
           productAction =
             '<a href="' +
-            actionUrl +
+            escapeFilterText(actionUrl) +
             '" class="product-action-result">' +
             actionLabel +
             '</a>';
@@ -373,7 +373,7 @@ jQuery(document).ready(function ($) {
         return (
           '<div class="instant-search-result">' +
           '<a href="' +
-          item.permalink +
+          escapeFilterText(item.permalink) +
           '" class="permalink-result">' +
           '<div class="image-wrapper">' +
           imageHTML +
@@ -381,12 +381,12 @@ jQuery(document).ready(function ($) {
           stockBadge +
           '</div>' +
           '<h2 class="title-result">' +
-          item.title +
+          escapeFilterText(item.title) +
           "</h2>" +
           rating +
           sku +
           price +
-          (showResultPart('show_result_excerpt') ? '<p class="excerpt-result">' + item.excerpt + '</p>' : '') +
+          (showResultPart('show_result_excerpt') ? '<p class="excerpt-result">' + escapeFilterText(item.excerpt) + '</p>' : '') +
           "</a>" +
           productAction +
           "</div>"
@@ -1086,7 +1086,7 @@ jQuery(document).ready(function ($) {
 
     $.each(ids, function (_, id) {
       let sel = selected === id ? ' selected' : '';
-      options += '<option value="' + id + '"' + sel + '>' + byId[id] + '</option>';
+      options += '<option value="' + escapeFilterText(id) + '"' + sel + '>' + escapeFilterText(byId[id]) + '</option>';
     });
 
     $select.html(options);
@@ -1188,12 +1188,12 @@ jQuery(document).ready(function ($) {
 
       $.each(slugs, function (_, slug) {
         let sel = selected === slug ? ' selected' : '';
-        options += '<option value="' + slug.replace(/"/g, '&quot;') + '"' + sel + '>' + slugNames[slug].replace(/</g, '&lt;') + '</option>';
+        options += '<option value="' + escapeFilterText(slug) + '"' + sel + '>' + escapeFilterText(slugNames[slug]) + '</option>';
       });
 
       $container.append(
-        '<label>' + label.replace(/</g, '&lt;') + '</label>' +
-        '<select class="filter-product-attribute" data-attribute-key="' + String(attrKey).replace(/"/g, '&quot;') + '">' +
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-product-attribute" data-attribute-key="' + escapeFilterText(attrKey) + '">' +
           options +
         '</select>'
       );
@@ -1338,12 +1338,12 @@ jQuery(document).ready(function ($) {
 
       $.each(valueKeys, function (_, value) {
         let selectedAttr = selected === value ? ' selected' : '';
-        options += '<option value="' + value + '"' + selectedAttr + '>' + value + '</option>';
+        options += '<option value="' + escapeFilterText(value) + '"' + selectedAttr + '>' + escapeFilterText(value) + '</option>';
       });
 
       $container.append(
-        '<label>' + label + '</label>' +
-        '<select class="filter-custom-field" data-field-key="' + fieldKey + '">' +
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-custom-field" data-field-key="' + escapeFilterText(fieldKey) + '">' +
           options +
         '</select>'
       );
@@ -1442,12 +1442,12 @@ jQuery(document).ready(function ($) {
 
       $.each(valueKeys, function (_, value) {
         let selectedAttr = selected === value ? ' selected' : '';
-        options += '<option value="' + value + '"' + selectedAttr + '>' + value + '</option>';
+        options += '<option value="' + escapeFilterText(value) + '"' + selectedAttr + '>' + escapeFilterText(value) + '</option>';
       });
 
       $container.append(
-        '<label>' + label + '</label>' +
-        '<select class="filter-acf-field" data-field-key="' + fieldKey + '">' +
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-acf-field" data-field-key="' + escapeFilterText(fieldKey) + '">' +
           options +
         '</select>'
       );
