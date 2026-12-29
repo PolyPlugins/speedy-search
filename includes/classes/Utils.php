@@ -31,6 +31,35 @@ class Utils {
 
     return $option;
   }
+
+  /**
+   * TNT Search indexes with 3-character trigrams, so shorter queries cannot match.
+   *
+   * @return int
+   */
+  public static function get_min_search_characters() {
+    return 3;
+  }
+
+  /**
+   * Characters required to trigger search, never below the TNT minimum.
+   *
+   * @return int
+   */
+  public static function get_search_characters() {
+    $characters = (int) self::get_option('characters');
+    $min        = self::get_min_search_characters();
+
+    if ($characters < 1) {
+      $characters = 4;
+    }
+
+    if ($characters < $min) {
+      return $min;
+    }
+
+    return $characters;
+  }
   
   /**
    * Update an option

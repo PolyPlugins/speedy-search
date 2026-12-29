@@ -666,7 +666,14 @@ class Settings {
     }
 
     if (isset($input['characters']) && is_numeric($input['characters'])) {
-			$sanitary_values['characters'] = sanitize_text_field($input['characters']);
+			$characters = (int) $input['characters'];
+			$min        = Utils::get_min_search_characters();
+
+			if ($characters < $min) {
+				$characters = $min;
+			}
+
+			$sanitary_values['characters'] = $characters;
 		}
 
     if (isset($input['max_characters']) && is_numeric($input['max_characters'])) {

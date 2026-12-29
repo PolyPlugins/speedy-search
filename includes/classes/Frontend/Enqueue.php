@@ -52,6 +52,13 @@ class Enqueue {
 	 * @var bool $is_indexing True if indexing, false if not
 	 */
   private $is_indexing;
+
+  /**
+   * Shared instance so shortcodes can enqueue assets after wp_enqueue_scripts.
+   *
+   * @var Enqueue|null
+   */
+  private static $instance = null;
   
   /**
    * __construct
@@ -65,6 +72,7 @@ class Enqueue {
     $this->is_indexing      = Utils::is_indexing();
     $this->plugin           = $plugin;
     $this->version          = $version;
+    self::$instance         = $this;
   }
   
   /**
@@ -90,8 +98,44 @@ class Enqueue {
       return;
     }
 
-    $this->enqueue_styles();
+    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
+
+    // Shortcode assets load only when a shortcode is rendered, so pages without a Snappy input stay clean.
+    if ($selector || $this->is_current_page_advanced_search_template()) {
+      $this->enqueue_styles();
+    }
+
     $this->enqueue_scripts();
+  }
+
+  /**
+   * Enqueue shortcode assets when a Snappy Search shortcode is rendered.
+   *
+   * @return void
+   */
+  public static function enqueue_for_shortcode() {
+    if (!self::$instance) {
+      return;
+    }
+
+    self::$instance->enqueue_shortcode_page_assets();
+  }
+
+  /**
+   * Load shortcode styles and scripts for the current request.
+   *
+   * @return void
+   */
+  private function enqueue_shortcode_page_assets() {
+    $enabled  = isset($this->options['enabled']) ? $this->options['enabled'] : false;
+    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
+
+    if (!$enabled || $selector || $this->is_current_page_advanced_search_template()) {
+      return;
+    }
+
+    $this->enqueue_styles();
+    $this->enqueue_shortcode_search();
   }
   
   /**
@@ -121,8 +165,6 @@ class Enqueue {
 
     if ($selector) {
       $this->enqueue_selector_search();
-    } else {
-      $this->enqueue_shortcode_search();
     }
 
     if ($advanced_enabled) {
@@ -152,8 +194,11 @@ class Enqueue {
    * @return array
    */
   private function get_script_options() {
+    $options               = $this->options;
+    $options['characters'] = Utils::get_search_characters();
+
     return array_merge(
-      $this->options,
+      $options,
       array(
         'filters_attributes_ordered_keys'   => Utils::get_filters_attributes_allowed_keys(),
         'filters_custom_fields_ordered_keys' => Utils::get_filters_custom_fields_ordered_keys(),

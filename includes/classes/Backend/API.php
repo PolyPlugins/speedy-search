@@ -287,7 +287,7 @@ class API {
     $products_sort_by_rating      = !isset($products_options_for_cache['sort_by_rating']) || !empty($products_options_for_cache['sort_by_rating']);
     $products_featured_first      = !isset($products_options_for_cache['featured_first']) || !empty($products_options_for_cache['featured_first']);
     $exclusions_sig               = Utils::get_exclusions_cache_signature();
-    $cache_key        = 'speedy_search_combined_sku_' . md5($search_key . '|' . (int) $posts_title_only_search . '|' . (int) $pages_title_only_search . '|' . (int) $products_title_only_search . '|' . (int) $downloads_title_only_search . '|' . (int) $posts_boolean_search . '|' . (int) $pages_boolean_search . '|' . (int) $products_boolean_search . '|' . (int) $downloads_boolean_search . '|' . (int) $products_top_sellers_first . '|' . (int) $products_sort_by_rating . '|' . (int) $products_featured_first . '|' . $exclusions_sig);
+    $cache_key        = 'speedy_search_combined_sku_v2_' . md5($search_key . '|' . (int) $posts_title_only_search . '|' . (int) $pages_title_only_search . '|' . (int) $products_title_only_search . '|' . (int) $downloads_title_only_search . '|' . (int) $posts_boolean_search . '|' . (int) $pages_boolean_search . '|' . (int) $products_boolean_search . '|' . (int) $downloads_boolean_search . '|' . (int) $products_top_sellers_first . '|' . (int) $products_sort_by_rating . '|' . (int) $products_featured_first . '|' . $exclusions_sig);
     $cached_results   = Utils::get_api_cache($cache_key);
 
     if ($cached_results !== false) {
@@ -369,8 +369,14 @@ class API {
     $out_of_stock_fallback = is_array($products_opts) && !empty($products_opts['out_of_stock_fallback']);
     $catalog_enabled       = Product_Facets::is_enabled() ? 1 : 0;
     $result_limit          = isset($products_opts['result_limit']) ? (int) $products_opts['result_limit'] : 10;
+    $posts_opts            = Utils::get_option('posts');
+    $pages_opts            = Utils::get_option('pages');
+    $downloads_opts        = Utils::get_option('downloads');
+    $posts_limit           = isset($posts_opts['result_limit']) ? (int) $posts_opts['result_limit'] : 10;
+    $pages_limit           = isset($pages_opts['result_limit']) ? (int) $pages_opts['result_limit'] : 10;
+    $downloads_limit       = isset($downloads_opts['result_limit']) ? (int) $downloads_opts['result_limit'] : 10;
     $filters               = Product_Facets::sanitize_filters($request->get_param('catalog_filters'));
-    $cache_key             = 'speedy_search_latest_v7_' . (int) $featured_latest . '_' . (int) $out_of_stock_fallback . '_' . $catalog_enabled . '_' . $result_limit . '_' . md5(wp_json_encode($filters));
+    $cache_key             = 'speedy_search_latest_v9_' . (int) $featured_latest . '_' . (int) $out_of_stock_fallback . '_' . $catalog_enabled . '_' . $result_limit . '_' . $posts_limit . '_' . $pages_limit . '_' . $downloads_limit . '_' . md5(wp_json_encode($filters));
     $cached_results   = Utils::get_api_cache($cache_key);
 
     if ($cached_results !== false) {
@@ -422,7 +428,7 @@ class API {
     $expanded_query = $this->expand_search_query($search_query);
 
     // Generate a unique cache key for this search
-    $cache_key = 'speedy_search_posts_pw_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
+    $cache_key = 'speedy_search_posts_pw_v2_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
 
     // Check if results exist in WordPress Object Cache
     $cached_results = Utils::get_api_cache($cache_key);
@@ -467,7 +473,7 @@ class API {
         $posts_data[] = array(
           'id'        => $post->ID,
           'title'     => $title,
-          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium'),
+          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
           'excerpt'   => $this->get_excerpt($post),
           'permalink' => get_permalink($post->ID)
         );
@@ -511,7 +517,7 @@ class API {
     $expanded_query = $this->expand_search_query($search_query);
 
     // Generate a unique cache key for this search
-    $cache_key = 'speedy_search_pages_pw_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
+    $cache_key = 'speedy_search_pages_pw_v2_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
 
     // Check if results exist in WordPress Object Cache
     $cached_results = Utils::get_api_cache($cache_key);
@@ -556,7 +562,7 @@ class API {
         $posts_data[] = array(
           'id'        => $post->ID,
           'title'     => $title,
-          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium'),
+          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
           'excerpt'   => $this->get_excerpt($post),
           'permalink' => get_permalink($post->ID)
         );
@@ -609,7 +615,7 @@ class API {
     $expanded_query = $this->expand_search_query($search_query);
 
     // Generate a unique cache key for this search
-    $cache_key = 'speedy_search_products_sku_' . md5($expanded_query . '|' . (int) $out_of_stock_last . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . (int) $top_sellers_first . '|' . (int) $sort_by_rating . '|' . (int) $featured_first . '|' . Utils::get_exclusions_cache_signature());
+    $cache_key = 'speedy_search_products_sku_v2_' . md5($expanded_query . '|' . (int) $out_of_stock_last . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . (int) $top_sellers_first . '|' . (int) $sort_by_rating . '|' . (int) $featured_first . '|' . Utils::get_exclusions_cache_signature());
 
     // Check if results exist in WordPress Object Cache
     $cached_results = Utils::get_api_cache($cache_key);
@@ -699,7 +705,7 @@ class API {
           'title'          => $title,
           'sku'            => $product ? sanitize_text_field((string) $product->get_sku()) : '',
           'price'          => $product ? $product->get_price() : '',
-          'thumbnail'      => get_the_post_thumbnail_url($post->ID, 'medium'),
+          'thumbnail'      => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
           'excerpt'        => $this->get_excerpt($post),
           'average_rating' => $average_rating ? (float) $average_rating : 0,
           'rating'         => $average_rating ? wp_kses(wc_get_rating_html((float) $average_rating), $tags) : wp_kses('<div class="star-rating"><span style="width:0%">No rating</span></div>', $tags),
@@ -796,7 +802,7 @@ class API {
     $expanded_query = $this->expand_search_query($search_query);
 
     // Generate a unique cache key for this search
-    $cache_key = 'speedy_search_downloads_pw_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
+    $cache_key = 'speedy_search_downloads_pw_v2_' . md5($expanded_query . '|' . (int) $title_only_search . '|' . (int) $boolean_search . '|' . Utils::get_exclusions_cache_signature());
 
     // Check if results exist in WordPress Object Cache
     $cached_results = Utils::get_api_cache($cache_key);
@@ -843,7 +849,7 @@ class API {
           'id'        => $post->ID,
           'title'     => $title,
           'price'     => is_array($price) ? sanitize_text_field(implode(', ', $price)) : sanitize_text_field($price),
-          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium'),
+          'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
           'excerpt'   => $this->get_excerpt($post),
           'permalink' => get_permalink($post->ID)
         );
@@ -1258,7 +1264,8 @@ class API {
    * @return array
    */
   private function get_latest_content_items($post_type, $options) {
-    $safe_limit   = 12;
+    $result_limit = isset($options['result_limit']) ? (int) $options['result_limit'] : 10;
+    $safe_limit   = $result_limit > 0 ? $result_limit : 10;
     $posts        = get_posts(array(
       'post_type'      => $post_type,
       'post_status'    => 'publish',
@@ -1272,7 +1279,7 @@ class API {
       $posts_data[] = array(
         'id'        => $post->ID,
         'title'     => get_the_title($post->ID),
-        'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium'),
+        'thumbnail' => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
         'excerpt'   => $this->get_excerpt($post),
         'permalink' => get_permalink($post->ID),
       );
@@ -1351,8 +1358,9 @@ class API {
         'posts_per_page' => count($ids),
       ));
     } else {
-      $safe_limit  = 12;
-      $query_limit = 48;
+      $result_limit = isset($options['result_limit']) ? (int) $options['result_limit'] : 10;
+      $safe_limit   = $result_limit > 0 ? $result_limit : 10;
+      $query_limit  = max(48, $safe_limit * 4);
       $posts       = get_posts(array(
         'post_type'      => 'product',
         'post_status'    => 'publish',
@@ -1411,7 +1419,7 @@ class API {
         'title'           => get_the_title($post->ID),
         'sku'             => $product ? sanitize_text_field((string) $product->get_sku()) : '',
         'price'           => $product ? $product->get_price() : '',
-        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium'),
+        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
         'excerpt'         => $this->get_excerpt($post),
         'average_rating'  => $average_rating ? (float) $average_rating : 0,
         'rating'          => $average_rating ? wp_kses(wc_get_rating_html((float) $average_rating), $tags) : wp_kses('<div class="star-rating"><span style="width:0%">No rating</span></div>', $tags),
@@ -1426,7 +1434,7 @@ class API {
         'attributes'      => Utils::get_product_attributes_for_filter($post->ID, $filters_attributes_allowed, $product),
       );
 
-      if (count($posts_data) >= $safe_limit) {
+      if (!$featured_first && count($posts_data) >= $safe_limit) {
         break;
       }
     }
@@ -1450,7 +1458,7 @@ class API {
     }
 
     if (!$featured_first) {
-      return $posts_data;
+      return array_slice($posts_data, 0, $safe_limit);
     }
 
     $featured_posts = array();
@@ -1464,7 +1472,7 @@ class API {
       }
     }
 
-    return array_merge($featured_posts, $regular_posts);
+    return array_slice(array_merge($featured_posts, $regular_posts), 0, $safe_limit);
   }
 
   /**
@@ -1630,7 +1638,7 @@ class API {
         'title'           => get_the_title($post->ID),
         'sku'             => $product ? sanitize_text_field((string) $product->get_sku()) : '',
         'price'           => $product ? $product->get_price() : '',
-        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium'),
+        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
         'excerpt'         => $this->get_excerpt($post),
         'average_rating'  => $average_rating ? (float) $average_rating : 0,
         'rating'          => $average_rating ? wp_kses(wc_get_rating_html((float) $average_rating), $tags) : wp_kses('<div class="star-rating"><span style="width:0%">No rating</span></div>', $tags),
@@ -1706,7 +1714,7 @@ class API {
         'title'           => get_the_title($post->ID),
         'sku'             => $product ? sanitize_text_field((string) $product->get_sku()) : '',
         'price'           => $product ? $product->get_price() : '',
-        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium'),
+        'thumbnail'       => get_the_post_thumbnail_url($post->ID, 'medium') ?: '',
         'excerpt'         => $this->get_excerpt($post),
         'average_rating'  => $average_rating ? (float) $average_rating : 0,
         'rating'          => $average_rating ? wp_kses(wc_get_rating_html((float) $average_rating), $tags) : wp_kses('<div class="star-rating"><span style="width:0%">No rating</span></div>', $tags),

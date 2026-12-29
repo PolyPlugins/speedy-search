@@ -61,6 +61,8 @@ class Shortcode {
       'placeholder' => 'Search...',
     ), $atts, 'snappy_search');
 
+    Enqueue::enqueue_for_shortcode();
+
     ob_start();
 
     $template_file = locate_template('snappy-search-form.php');
@@ -78,6 +80,8 @@ class Shortcode {
     $atts = shortcode_atts(array(
       'placeholder' => 'Search...',
     ), $atts, 'snappy_search');
+
+    Enqueue::enqueue_for_shortcode();
 
     ob_start();
 

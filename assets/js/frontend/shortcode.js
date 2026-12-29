@@ -107,6 +107,19 @@ jQuery(document).ready(function ($) {
         fresh_popup = true;
         showLatestResults($container);
       });
+
+      $input.on("keydown", function (e) {
+        if (e.key !== "Enter" && e.which !== 13) {
+          return;
+        }
+
+        if (!$form.length || !$form.attr("action")) {
+          return;
+        }
+
+        e.preventDefault();
+        $form.get(0).submit();
+      });
     });
   }
 
