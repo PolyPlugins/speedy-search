@@ -2208,6 +2208,7 @@ class Utils {
 
       $out[] = array(
         'when'    => $when,
+        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Settings key name, not a WP_Query parameter.
         'exclude' => $exclude_lower,
       );
     }

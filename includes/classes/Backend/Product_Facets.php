@@ -1173,19 +1173,19 @@ class Product_Facets {
 
       $sql .= $wpdb->prepare(" ORDER BY p.post_date DESC LIMIT %d", (int) $limit);
 
-      // The statement is already prepared in clauses. get_col() has to receive the finished statement.
-      return $wpdb->get_col($sql); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+      // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Each clause is prepared above. Preparing again would treat LIKE % as placeholders.
+      return $wpdb->get_col($sql);
     }
 
     if ($kind === 'has') {
       $sql .= $wpdb->prepare(" LIMIT %d", 1);
 
-      // The statement is already prepared in clauses. get_var() has to receive the finished statement.
-      return $wpdb->get_var($sql); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+      // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Each clause is prepared above. Preparing again would treat LIKE % as placeholders.
+      return $wpdb->get_var($sql);
     }
 
-    // The statement is already prepared in clauses. get_row() has to receive the finished statement.
-    return $wpdb->get_row($sql, ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Each clause is prepared above. Preparing again would treat LIKE % as placeholders.
+    return $wpdb->get_row($sql, ARRAY_A);
   }
 
   /**

@@ -17,7 +17,8 @@ $advanced_enabled_speedy_search     = isset($advanced_options_speedy_search['ena
 $advanced_page_slug_speedy_search   = Utils::get_page_slug_by_template();
 $action_speedy_search               = $advanced_enabled_speedy_search && $advanced_page_slug_speedy_search && !$is_indexing_speedy_search ? home_url('/' . $advanced_page_slug_speedy_search . '/') : home_url('/');
 $name_speedy_search                 = $advanced_enabled_speedy_search && $advanced_page_slug_speedy_search && !$is_indexing_speedy_search ? 'search' : 's';
-$search_speedy_search               = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public GET search query. A nonce would break shared and bookmarked search URLs.
+$search_speedy_search               = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : '';
 
 get_header();
 ?>
