@@ -10,6 +10,7 @@
 
 # General
 [ ] Fields lets you enable / disable them and sort them.
+[ ] Clean up unused vars
 [ ] Update settings style to new design
 [ ] Add option for pagination
 [ ] Make when search contains exclusions where you can do comma separate

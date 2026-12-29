@@ -95,7 +95,7 @@ class Notices {
     }
 
     ?>
-    <div class="notice notice-warning speedy-search">
+    <div class="notice notice-warning speedy-search speedy-search-standalone-notice">
       <p>
         <?php
         echo esc_html(

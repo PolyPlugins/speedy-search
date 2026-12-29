@@ -96,6 +96,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_dismiss_notices() {
+    wp_enqueue_style('speedy-search-notices', plugins_url('/assets/css/backend/notices.css', $this->plugin), array(), $this->version);
     wp_enqueue_script('speedy-search-dismiss-notices', plugins_url('/assets/js/backend/dismiss-notices.js', $this->plugin), array('jquery'), $this->version, true);
     wp_localize_script(
       'speedy-search-dismiss-notices',

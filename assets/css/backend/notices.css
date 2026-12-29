@@ -1,0 +1,11 @@
+.notice.speedy-search.speedy-search-standalone-notice {
+  background-color: #DC3545;
+  color: #fff;
+  border: none;
+  border-left: none;
+  border-radius: 5px;
+}
+
+.notice.speedy-search.speedy-search-standalone-notice p {
+  color: #fff;
+}
