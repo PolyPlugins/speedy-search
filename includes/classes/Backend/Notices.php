@@ -66,6 +66,9 @@ class Notices {
       if ($this->version == '1.7.0') {
         $this->notice_170();
       }
+      if ($this->version == '1.8.0') {
+        $this->notice_180();
+      }
     }
 
     $this->maybe_show_sqlite_notice();
@@ -270,6 +273,16 @@ class Notices {
   }
 
   public function notice_170() {
+    ?>
+    <div class="notice notice-success is-dismissible speedy-search" style="padding-bottom: 10px;">
+      <p><?php echo esc_html__('Snappy Search has been updated.', 'speedy-search'); ?></p>
+      
+      <a href="https://wordpress.org/plugins/speedy-search/#developers" target="_blank"><?php echo esc_html__('View Changelog', 'speedy-search'); ?></a>
+    </div>
+    <?php
+  }
+
+  public function notice_180() {
     ?>
     <div class="notice notice-success is-dismissible speedy-search" style="padding-bottom: 10px;">
       <p><?php echo esc_html__('Snappy Search has been updated.', 'speedy-search'); ?></p>

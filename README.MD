@@ -52,13 +52,22 @@ You can see a real world example on CabinCache. They have over 15,000 products a
 
 We are not lawyers and always recommend doing your own compliance research into third-party plugins, libraries, etc., as we've seen other plugins not be in compliance with these regulations.
 
-This plugin uses the Bootstrap, BootStrap Icons, and SweetAlert2 third-party libraries. These libraries are loaded locally to be compliant with data protection regulations. This plugin also uses TNTSearch.
+This plugin uses the Bootstrap, Bootstrap Icons, Select2, and SweetAlert2 third-party libraries. These libraries are loaded locally, which helps protect privacy, but local loading does not automatically establish GDPR compliance. This plugin also uses TNTSearch.
 
-This plugin collects and stores certain data on your server to ensure proper functionality. This includes:
+This plugin and the optional standalone search.php API collect and store certain data on your server to ensure proper functionality. This includes:
 
 * Storing plugin settings
 * Remembering which notices have been dismissed
-* Storing search terms made by users when enabled
+* Indexing site content for search. Indexes are stored in MySQL or SQLite files on the site for enabled content types, which can include post and page content, product data, download data, post author display name, slug, and login, product custom fields, and WooCommerce order information when the orders index is enabled, including billing and shipping details
+* Storing product filter lists and product filter snapshots when catalog filters are enabled, which can include custom field and ACF values
+* Caching REST search results in the WordPress object cache for 10 minutes, including order results for authorized users
+* Storing search history when popular search tracking is enabled. This includes search terms, result counts, and search times. These records are not tied to a user account or IP address. Search terms can still contain personal data a visitor types. Old term logs are removed after the popular searches day limit
+* Storing popular search term approval, blacklist, and display order
+* Writing debug log files when debug logging is enabled. Standalone request logs store the query length, not the search text. Log files are removed after 7 days. Error messages can also be written to the PHP error log
+
+When the optional standalone API is enabled, search.php is placed in the site root and search requests go to that file on your server. search.php processes the search query on the site, reads the same local indexes and WordPress data, and returns matching results to the visitor. Search queries are not sent to Poly Plugins. Popular search tracking, when enabled, is still handled by the plugin and stores search history on the site. Order search and admin product search require a logged-in user with permission and a REST nonce, and those responses can include WooCommerce order personal data.
+
+This plugin does not send search terms or order data to Poly Plugins.
 
 ## Screenshots
 
@@ -90,6 +99,29 @@ This plugin collects and stores certain data on your server to ensure proper fun
 By default, it will index 10 posts per minute.
 
 ## Changelog
+
+### 1.8.0
+* Added: Result display switches for image, excerpt, rating, price, SKU, stock badge, and add to cart
+* Added: Popular search placement, heading, show terms, term approval, and ordering
+* Added: Catalog-wide product filters, ACF field filters, and clear filters
+* Added: Out of stock fallback when no in-stock products match
+* Added: Admin product search for the WooCommerce products list
+* Added: Bulk edit for product excluded search terms
+* Added: Debug tab with debug logging and fetch time
+* Added: Notice when standalone search.php does not match the plugin version
+* Added: Minimum search length of 3 characters
+* Added: Ability to show SKUs in search results
+* Updated: TNTSearch from 5.0.3 to 5.4.0
+* Updated: Max characters uses the global setting
+* Updated: Shortcode assets load only when a shortcode is rendered
+* Updated: Popular blacklist from a comma separated list to terms panel
+* Bugfix: Overlapping reindexes no longer collide
+* Bugfix: Popular terms on advanced search fill the matching field
+* Bugfix: Result Limit changes no longer leave REST cache stale
+* Bugfix: Typed REST search no longer fatals during reindex
+* Bugfix: Empty combined search now returns an error
+* Bugfix: Frontend search results no longer render unescaped HTML
+* Bugfix: REST endpoints stay off when the plugin is disabled
 
 ### 1.7.1
 * Bugfix: Unable to save after fresh install

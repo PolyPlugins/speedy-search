@@ -11,17 +11,18 @@
 
 # 1.8.0
 [X] Check for TNTSearch update
-[ ] Update Readme
-[ ] Update GDPR
+[X] Update Readme
+[X] Update GDPR
 [X] Update Screenshots
-[ ] Scan Standalone Snappy Search API
-[ ] Disable Standalone Snappy Search API to test regular API
-[ ] Plugin Scan
+[X] Scan Standalone Snappy Search API
+[X] Disable Standalone Snappy Search API to test regular API
+[X] Plugin Scan
 [ ] Add new version to updater
-[ ] Add new version to Standalone Snappy Search API
+[X] Add new version to Standalone Snappy Search API
 
 # General
 [ ] Fields lets you enable / disable them and sort them.
+[ ] Auto approve popular term if term matches a product / post / page title
 [ ] Clean up unused vars
 [ ] Update settings style to new design
 [ ] Integration with WP Consent API
@@ -59,7 +60,7 @@
 [X] Bulk edit negative terms for products
 [X] Faucet handling
 [X] Popular term placement
-[X] Popular term approval / autoapproval if matches term
+[X] Popular term approval
 [X] Add time took to fetch results (default off)
 [X] Add search to admin product search in admin
 [X] Add clear filters to mobile and make sure it only shows active to click when filters are set

@@ -132,6 +132,8 @@ class Updater {
     if (version_compare($stored_version, '1.8.0', '<')) {
       $stored_version = '1.8.0';
 
+      $this->update_to_180();
+
       Utils::update_current_version($stored_version);
     }
 
@@ -224,6 +226,10 @@ class Updater {
   }
 
   private function update_to_170() {
+    update_option('speedy_search_notice_dismissed_polyplugins', false);
+  }
+
+  private function update_to_180() {
     update_option('speedy_search_notice_dismissed_polyplugins', false);
   }
 
