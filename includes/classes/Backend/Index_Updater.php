@@ -45,6 +45,8 @@ class Index_Updater {
    * @return void
    */
   public function update_index($post_id, $post, $update) {
+    $post_type = $post->post_type;
+
     // Only index published posts
     if ($post->post_status !== 'publish') {
       // If post is no longer published, remove from index
@@ -56,8 +58,6 @@ class Index_Updater {
 
       return;
     }
-
-    $post_type = $post->post_type;
 
     // Allowed post types for indexing
     $allowed_types = Utils::get_allowed_post_types();
@@ -87,7 +87,7 @@ class Index_Updater {
     }
 
     $index = $this->tnt->getIndex();
-    $index->disableOutput = true;
+    $index->disableOutput(true);
 
     // Prepare data for indexing
     $title   = sanitize_text_field($post->post_title);
@@ -112,6 +112,13 @@ class Index_Updater {
 
     $data = Utils::apply_index_field_settings_to_document($post_type, $data);
     $data = Utils::sanitize_index_document($data, 255);
+
+    // Replace the old document so renamed titles do not leave stale terms searchable.
+    try {
+      $index->delete($post_id);
+    } catch (\Throwable $e) {
+      Log::debug(sprintf('Index had no row to replace for post_id %d.', $post_id));
+    }
 
     try {
       $index->insert($data);
@@ -184,7 +191,7 @@ class Index_Updater {
     }
 
     $index = $this->tnt->getIndex();
-    $index->disableOutput = true;
+    $index->disableOutput(true);
 
     try {
       $index->delete($post_id);
@@ -277,7 +284,7 @@ class Index_Updater {
     }
 
     $index = $this->tnt->getIndex();
-    $index->disableOutput = true;
+    $index->disableOutput(true);
 
     $args = array(
       'id'                  => intval($order_id),
@@ -297,6 +304,13 @@ class Index_Updater {
     );
 
     $args = Utils::sanitize_index_document($args, 255);
+
+    // Replace the old document so updated order fields do not leave stale terms searchable.
+    try {
+      $index->delete($order_id);
+    } catch (\Throwable $e) {
+      Log::debug(sprintf('Orders index had no row to replace for order_id %d.', $order_id));
+    }
 
     try {
       $index->insert($args);

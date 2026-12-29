@@ -1,9 +1,5 @@
-# BEFORE 1.8.0 RELEASE
-[X] ADD SKU TO RETURNED JSON / RESULTS
-
-
 # Update Checklist
-[ ] CHECK FOR TNTSEARCH UPDATE
+[ ] Check for TNTSearch update
 [ ] Update Readme
 [ ] Update Screenshots
 [ ] Scan Standalone Snappy Search API
@@ -12,7 +8,8 @@
 [ ] Add new version to updater
 [ ] Add new version to Standalone Snappy Search API
 
-# Demo
+# General
+[ ] Fields lets you enable / disable them and sort them.
 
 # 1.8.0
 [X] Add options to disable various parts of search result like star rating, price, excerpt, etc.
