@@ -608,6 +608,7 @@ class Settings {
       'show_result_excerpt',
       'show_result_rating',
       'show_result_price',
+      'show_result_sku',
       'show_result_stock',
       'show_result_cart',
     );

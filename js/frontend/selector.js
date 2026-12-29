@@ -253,7 +253,7 @@ jQuery(document).ready(function ($) {
     let options = snappy_search_object.options || {};
 
     if (!Object.prototype.hasOwnProperty.call(options, key)) {
-      return true;
+      return key !== 'show_result_sku';
     }
 
     let value = options[key];
@@ -263,6 +263,7 @@ jQuery(document).ready(function ($) {
 
   function openingSkeletonHtml() {
     let image = showResultPart('show_result_image') ? '<div class="image-wrapper"></div>' : '';
+    let sku = showResultPart('show_result_sku') ? '<p class="sku-result">&nbsp;</p>' : '';
     let price = showResultPart('show_result_price') ? '<p class="price-result">&nbsp;</p>' : '';
     let excerpt = showResultPart('show_result_excerpt') ? '<p class="excerpt-result">&nbsp;</p>' : '';
     let action = showResultPart('show_result_cart') ? '<span class="product-action-result">&nbsp;</span>' : '';
@@ -271,6 +272,7 @@ jQuery(document).ready(function ($) {
         '<div class="permalink-result">' +
           image +
           '<h2 class="title-result">&nbsp;</h2>' +
+          sku +
           price +
           excerpt +
         '</div>' +
@@ -320,6 +322,7 @@ jQuery(document).ready(function ($) {
 
       const results = $.map(items, function (item) {
         let imageHTML = "";
+        let sku = "";
         let price = "";
         let rating = "";
         let featuredBadge = "";
@@ -333,6 +336,10 @@ jQuery(document).ready(function ($) {
             '" alt="' +
             item.title +
             '" class="image-result">';
+        }
+
+        if (showResultPart('show_result_sku') && endpoint === 'product' && item.sku) {
+          sku = '<p class="sku-result">' + escapeFilterText(item.sku) + '</p>';
         }
 
         if (showResultPart('show_result_price') && item.price) {
@@ -377,6 +384,7 @@ jQuery(document).ready(function ($) {
           item.title +
           "</h2>" +
           rating +
+          sku +
           price +
           (showResultPart('show_result_excerpt') ? '<p class="excerpt-result">' + item.excerpt + '</p>' : '') +
           "</a>" +

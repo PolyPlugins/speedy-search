@@ -136,6 +136,14 @@ class General
 		);
 
 		add_settings_field(
+			'show_result_sku',
+			__('Show SKU?', 'speedy-search'),
+			array($this, 'show_result_sku_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
 			'show_result_stock',
 			__('Show out of stock badge?', 'speedy-search'),
 			array($this, 'show_result_stock_render'),
@@ -253,7 +261,7 @@ class General
 	}
 
 	/**
-	 * Whether a result display switch is on. Missing keys stay on.
+	 * Whether a result display switch is on. Missing keys stay on, except SKU.
 	 *
 	 * @param string $key Option key.
 	 * @return bool
@@ -263,7 +271,7 @@ class General
 		$options = Utils::get_options();
 
 		if (!is_array($options) || !array_key_exists($key, $options)) {
-			return true;
+			return $key !== 'show_result_sku';
 		}
 
 		return (bool) $options[$key];
@@ -325,6 +333,16 @@ class General
 	public function show_result_price_render()
 	{
 		$this->render_result_part_switch('show_result_price', __('When off, product results hide the price.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result SKU switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_sku_render()
+	{
+		$this->render_result_part_switch('show_result_sku', __('When on, product results show the SKU.', 'speedy-search'));
 	}
 
 	/**

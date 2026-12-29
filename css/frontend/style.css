@@ -347,6 +347,12 @@
   text-decoration: none;
 }
 
+.speedy-search-container .sku-result {
+  margin: 0 0 5px;
+  font-size: 13px;
+  color: #555;
+}
+
 .speedy-search-container .price-result {
   font-weight: bold;
   margin: 0 0 5px;
@@ -480,6 +486,7 @@
 
 .speedy-search-container .instant-search-result.skeleton-loading .image-wrapper,
 .speedy-search-container .instant-search-result.skeleton-loading .title-result,
+.speedy-search-container .instant-search-result.skeleton-loading .sku-result,
 .speedy-search-container .instant-search-result.skeleton-loading .price-result,
 .speedy-search-container .instant-search-result.skeleton-loading .rating-result,
 .speedy-search-container .instant-search-result.skeleton-loading .read-more,
@@ -510,6 +517,7 @@
 }
 
 .speedy-search-container .instant-search-result.skeleton-loading .title-result,
+.speedy-search-container .instant-search-result.skeleton-loading .sku-result,
 .speedy-search-container .instant-search-result.skeleton-loading .price-result,
 .speedy-search-container .instant-search-result.skeleton-loading .excerpt-result,
 .speedy-search-container .instant-search-result.skeleton-loading .product-action-result {
@@ -613,6 +621,7 @@
 .speedy-search-container.advanced-search.stacked .instant-search-result .excerpt-result,
 .speedy-search-container.advanced-search.stacked .instant-search-result .image-wrapper,
 .speedy-search-container.advanced-search.stacked .instant-search-result .rating-result,
+.speedy-search-container.advanced-search.stacked .instant-search-result .sku-result,
 .speedy-search-container.advanced-search.stacked .instant-search-result .price-result,
 .speedy-search-container.advanced-search.stacked .instant-search-result .read-more {
   text-align: left;

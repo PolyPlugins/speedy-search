@@ -153,6 +153,7 @@ class Enqueue {
         'filters_custom_fields_ordered_keys' => Utils::get_filters_custom_fields_ordered_keys(),
         'filters_acf_fields_ordered_keys' => Utils::get_filters_acf_fields_ordered_keys(),
         'filters_catalog_ready' => Product_Facets::is_ready(),
+        'show_result_sku' => !empty($this->options['show_result_sku']),
       )
     );
   }

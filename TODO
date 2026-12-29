@@ -1,5 +1,5 @@
 # BEFORE 1.8.0 RELEASE
-[] ADD SKU TO RETURNED JSON / RESULTS
+[X] ADD SKU TO RETURNED JSON / RESULTS
 
 
 # Update Checklist
@@ -13,8 +13,6 @@
 [ ] Add new version to Standalone Snappy Search API
 
 # Demo
-[ ] Setup a demo with 10,000 products
-[ ] Maybe add a footer in search to indicate how fast it loaded
 
 # 1.8.0
 [X] Add options to disable various parts of search result like star rating, price, excerpt, etc.
@@ -45,6 +43,7 @@
 [ ] Add new version to Standalone Snappy Search API
 
 # General
+[ ] Add drag and drop option to sort fields to change how results show
 [ ] Add an option to allow TNTSearch to connect to a separate database for those that want to optimize for even more performance
 [ ] When a product has variations have a popup list all the options to choose from
 [ ] Add scroll to load more results
@@ -58,6 +57,7 @@
 [ ] Check if prioritizing columns is added as a feature to TNTSearch yet
 [ ] Maybe add custom field to bump up results.
 [ ] Add powered by
+[ ] Maybe add a footer in search to indicate how fast it loaded
 
 # Brainstorm
 [ ] We want to add integration with our Admin Instant Search plugin, but we need to consider just adding the functionality into Snappy Search to reduce the overhead of managing another plugin.
