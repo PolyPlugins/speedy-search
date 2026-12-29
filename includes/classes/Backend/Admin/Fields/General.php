@@ -364,7 +364,12 @@ class General
 		?>
 		<input type="number" min="<?php echo esc_attr($min); ?>" name="speedy_search_settings_polyplugins[characters]" value="<?php echo esc_html($option); ?>">
 		<p><strong><?php esc_html_e('How many characters to trigger Snappy Search?', 'speedy-search'); ?></strong></p>
-		<p><strong><?php echo esc_html(sprintf(__('The minimum is %d because TNT Search matches with %d-character groups. Shorter searches cannot return results.', 'speedy-search'), $min, $min)); ?></strong></p>
+		<p><strong><?php echo esc_html(sprintf(
+			/* translators: 1: minimum character count, 2: TNT Search group size */
+			__('The minimum is %1$d because TNT Search matches with %2$d-character groups. Shorter searches cannot return results.', 'speedy-search'),
+			$min,
+			$min
+		)); ?></strong></p>
 		<?php
 	}
 
