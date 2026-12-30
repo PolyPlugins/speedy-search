@@ -11,11 +11,11 @@ class ComposerStaticInit483279d8693874ef2a63a181ea3d45a0
     );
 
     public static $prefixLengthsPsr4 = array (
-        'T' => 
+        'T' =>
         array (
             'TeamTNT\\TNTSearch\\' => 18,
         ),
-        'P' => 
+        'P' =>
         array (
             'Psr\\Http\\Message\\' => 17,
             'Predis\\' => 7,
@@ -24,19 +24,19 @@ class ComposerStaticInit483279d8693874ef2a63a181ea3d45a0
     );
 
     public static $prefixDirsPsr4 = array (
-        'TeamTNT\\TNTSearch\\' => 
+        'TeamTNT\\TNTSearch\\' =>
         array (
             0 => __DIR__ . '/..' . '/teamtnt/tntsearch/src',
         ),
-        'Psr\\Http\\Message\\' => 
+        'Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-message/src',
         ),
-        'Predis\\' => 
+        'Predis\\' =>
         array (
             0 => __DIR__ . '/..' . '/predis/predis/src',
         ),
-        'PolyPlugins\\Speedy_Search\\' => 
+        'PolyPlugins\\Speedy_Search\\' =>
         array (
             0 => __DIR__ . '/../..' . '/includes/classes',
         ),

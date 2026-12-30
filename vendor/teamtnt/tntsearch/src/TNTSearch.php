@@ -250,6 +250,7 @@ class TNTSearch
         return [
             'ids' => $docs->toArray(),
             'hits' => $docs->count(),
+            'docScores' => [],
             'execution_time' => round($stopTimer - $startTimer, 7) * 1000 . " ms",
         ];
     }
@@ -443,7 +444,11 @@ class TNTSearch
     {
         $indexer = new TNTIndexer($this->engine);
         $indexer->setInMemory(false);
-        $indexer->setIndex($this->engine->index);
+        // Engines that do not store the index in a PDO database (RedisEngine)
+        // never initialize this property.
+        if (isset($this->engine->index)) {
+            $indexer->setIndex($this->engine->index);
+        }
         $indexer->setStemmer($this->stemmer);
         $indexer->setTokenizer($this->tokenizer);
         return $indexer;

@@ -22,7 +22,6 @@ jQuery(document).ready(function ($) {
   let products_tab_enabled  = snappy_search_object.options?.products?.tab_enabled ?? true;
   let downloads_enabled     = snappy_search_object.options?.downloads?.enabled ?? false;
   let downloads_tab_enabled = snappy_search_object.options?.downloads?.tab_enabled ?? true;
-  let popular               = snappy_search_object.popular ?? false;
   let currency              = snappy_search_object.currency ?? '$';
   let filters_enabled       = snappy_search_object.options?.selector_filters_enabled ?? false;
   let rating_filter_enabled = snappy_search_object.options?.filters_rating_enabled ?? false;
@@ -30,11 +29,18 @@ jQuery(document).ready(function ($) {
   let custom_field_filter_enabled = String(snappy_search_object.options?.filters_custom_fields ?? '').trim().length > 0;
   let category_filter_enabled = snappy_search_object.options?.filters_category_enabled ?? false;
   let attribute_filter_enabled = String(snappy_search_object.options?.filters_attributes ?? '').trim().length > 0;
-  let has_active_product_filters = rating_filter_enabled || price_range_filter_enabled || custom_field_filter_enabled || category_filter_enabled || attribute_filter_enabled;
+  let acf_field_filter_enabled = String(snappy_search_object.options?.filters_acf_fields ?? '').trim().length > 0;
+  let has_active_product_filters = rating_filter_enabled || price_range_filter_enabled || custom_field_filter_enabled || category_filter_enabled || attribute_filter_enabled || acf_field_filter_enabled;
   let search_endpoint       = snappy_search_object.endpoints?.search ?? "/wp-json/speedy-search/v1/search/";
   let latest_endpoint       = snappy_search_object.endpoints?.latest ?? snappy_search_object.endpoints?.preload ?? "/wp-json/speedy-search/v1/latest/";
   let use_search_php        = snappy_search_object.endpoints?.has_custom_file ?? false;
   let latest_results        = {};
+  let catalog_enabled       = !!snappy_search_object.options?.filters_catalog_enabled;
+  let catalog_facets        = null;
+  let browse_results        = {};
+  let fresh_popup           = true;
+  let latest_loading        = false;
+  let opening_pending       = false;
 
   const $searchInput        = $(selector);
   const $searchForm         = $searchInput.closest("form");
@@ -58,6 +64,7 @@ jQuery(document).ready(function ($) {
     if (!$searchInput.length || !$searchForm.length) return;
 
     $searchForm.after(initialSearchForm);
+    placeUnderInputPopular($searchForm);
     initMobileFilterToggle();
     bindFilterEvents();
     toggleProductFiltersVisibility();
@@ -71,7 +78,14 @@ jQuery(document).ready(function ($) {
           performSearch(query);
         }, typingDelay);
       } else {
-        // Change text to type more characters
+        fresh_popup = true;
+
+        if (catalogReady() && catalogFiltersActive($('.snappy-product-filters'))) {
+          fetchCatalogProducts();
+        } else if (browse_results && Object.keys(browse_results).length) {
+          latest_results = browse_results;
+          showLatestResults();
+        }
       }
     });
 
@@ -82,6 +96,7 @@ jQuery(document).ready(function ($) {
         return;
       }
 
+      fresh_popup = true;
       showLatestResults();
     });
   }
@@ -114,15 +129,21 @@ jQuery(document).ready(function ($) {
   }
 
   function popular() {
-    $(document).on("click", ".speedy-search-container .search-term", function(e) {
+    $(document).on("click", ".search-term", function() {
       let $popular = $(this).text();
 
-      $(".snappy-search-form .snappy-search-input").val($popular);
-      $(".snappy-search-form .snappy-search-input").val($popular).trigger("input");
+      $searchInput.val($popular).trigger("input");
     });
   }
 
   function performSearch(query) {
+    opening_pending = false;
+
+    if (fresh_popup) {
+      clearProductFilters($('.snappy-product-filters'));
+      fresh_popup = false;
+    }
+
     if (!use_search_php) {
       // Show "Searching..." in each existing section
       $('.instant-search-section').each(function () {
@@ -134,16 +155,22 @@ jQuery(document).ready(function ($) {
   }
 
   function fetchResults(query) {
+    let started = Date.now();
+
     $.ajax({
       url: search_endpoint,
       data: { search: query },
       dataType: "json",
       success: function (data) {
+        if (data && typeof data === 'object') {
+          data.fetch_ms = Date.now() - started;
+        }
+
         latest_results = data;
         if (use_search_php) {
           crossfadeResults(data);
         } else {
-          setupProductFilters(data.products || []);
+          applySearchFilters(data.products || []);
           renderSections(data);
         }
       },
@@ -161,30 +188,104 @@ jQuery(document).ready(function ($) {
   }
 
   function preloadLatestResults() {
+    let started = Date.now();
+
+    latest_loading = true;
+
     $.ajax({
       url: latest_endpoint,
       dataType: "json",
       success: function (data) {
-        latest_results = data || {};
+        data = data || {};
+        data.fetch_ms = Date.now() - started;
+        rememberFacets(data);
+        browse_results = data;
+        latest_results = browse_results;
       },
+      complete: function () {
+        latest_loading = false;
+
+        if (!opening_pending) {
+          return;
+        }
+
+        if (latest_results && Object.keys(latest_results).length) {
+          showLatestResults();
+          return;
+        }
+
+        opening_pending = false;
+        $('.instant-search-section[data-type="product"]').first().html('<p>' + __('No results found.', 'speedy-search') + '</p>');
+      }
     });
   }
 
   function showLatestResults() {
     if (!latest_results || Object.keys(latest_results).length === 0) {
+      if (latest_loading) {
+        showOpeningSkeleton();
+      }
+
       return;
     }
 
-    setupProductFilters(latest_results.products || []);
+    opening_pending = false;
+    applyBrowseFilters();
     renderSections(latest_results);
 
     $('.instant-search-wrapper').show();
   }
 
+  function showOpeningSkeleton() {
+    opening_pending = true;
+
+    let $section = $('.instant-search-section[data-type="product"]').first();
+
+    if ($section.length && !$section.find('.skeleton-loading').length) {
+      $section.html(openingSkeletonHtml());
+    }
+
+    $('.instant-search-wrapper').show();
+    $('.snappy-search-close').show();
+  }
+
+  function showResultPart(key) {
+    let options = snappy_search_object.options || {};
+
+    if (!Object.prototype.hasOwnProperty.call(options, key)) {
+      return key !== 'show_result_sku';
+    }
+
+    let value = options[key];
+
+    return value !== false && value !== 0 && value !== '0' && value !== '';
+  }
+
+  function openingSkeletonHtml() {
+    let image = showResultPart('show_result_image') ? '<div class="image-wrapper"></div>' : '';
+    let sku = showResultPart('show_result_sku') ? '<p class="sku-result">&nbsp;</p>' : '';
+    let price = showResultPart('show_result_price') ? '<p class="price-result">&nbsp;</p>' : '';
+    let excerpt = showResultPart('show_result_excerpt') ? '<p class="excerpt-result">&nbsp;</p>' : '';
+    let action = showResultPart('show_result_cart') ? '<span class="product-action-result">&nbsp;</span>' : '';
+    let card =
+      '<div class="instant-search-result skeleton-loading">' +
+        '<div class="permalink-result">' +
+          image +
+          '<h2 class="title-result">&nbsp;</h2>' +
+          sku +
+          price +
+          excerpt +
+        '</div>' +
+        action +
+      '</div>';
+
+    return card + card + card + card;
+  }
+
   function crossfadeResults(data) {
     let $results = $('.instant-search-results');
 
-    setupProductFilters(data.products || []);
+    applySearchFilters(data.products || []);
 
     if (!$results.length) {
       renderSections(data);
@@ -209,7 +310,11 @@ jQuery(document).ready(function ($) {
       $(this).empty();
 
       if (!items.length) {
-        $(this).append("<p>" + __("No results found.", "speedy-search") + "</p>");
+        if ($(this).data('type') === 'product') {
+          $(this).append(productEmptyHtml());
+        } else {
+          $(this).append("<p>" + __("No results found.", "speedy-search") + "</p>");
+        }
         return;
       }
 
@@ -217,27 +322,32 @@ jQuery(document).ready(function ($) {
 
       const results = $.map(items, function (item) {
         let imageHTML = "";
+        let sku = "";
         let price = "";
         let rating = "";
         let featuredBadge = "";
         let stockBadge = "";
         let productAction = "";
 
-        if (item.thumbnail) {
+        if (showResultPart('show_result_image') && item.thumbnail) {
           imageHTML =
             '<img src="' +
-            item.thumbnail +
+            escapeFilterText(item.thumbnail) +
             '" alt="' +
-            item.title +
+            escapeFilterText(item.title) +
             '" class="image-result">';
         }
 
-        if (item.price) {
-          price =
-            '<p class="price-result">' + currency + item.price + "</p>";
+        if (showResultPart('show_result_sku') && endpoint === 'product' && item.sku) {
+          sku = '<p class="sku-result">' + escapeFilterText(item.sku) + '</p>';
         }
 
-        if (item.rating && endpoint === 'product') {
+        if (showResultPart('show_result_price') && item.price) {
+          price =
+            '<p class="price-result">' + escapeFilterText(currency) + escapeFilterText(item.price) + "</p>";
+        }
+
+        if (showResultPart('show_result_rating') && item.rating && endpoint === 'product') {
           rating = '<div class="rating-result"><div class="woocommerce">' + item.rating + "</div></div>";
         }
 
@@ -245,16 +355,16 @@ jQuery(document).ready(function ($) {
           featuredBadge = '<div class="featured-badge">' + __("Featured", "speedy-search") + '</div>';
         }
 
-        if (endpoint === 'product' && item.is_in_stock === false) {
+        if (showResultPart('show_result_stock') && endpoint === 'product' && item.is_in_stock === false) {
           stockBadge = '<div class="stock-badge out-of-stock-badge">' + __("Out of stock", "speedy-search") + '</div>';
         }
 
-        if (endpoint === 'product') {
+        if (showResultPart('show_result_cart') && endpoint === 'product') {
           let actionLabel = item.is_variable ? __("Select Options", "speedy-search") : __("Add to Cart", "speedy-search");
           let actionUrl = item.is_variable ? item.permalink : getCurrentAddToCartUrl(item.id);
           productAction =
             '<a href="' +
-            actionUrl +
+            escapeFilterText(actionUrl) +
             '" class="product-action-result">' +
             actionLabel +
             '</a>';
@@ -263,7 +373,7 @@ jQuery(document).ready(function ($) {
         return (
           '<div class="instant-search-result">' +
           '<a href="' +
-          item.permalink +
+          escapeFilterText(item.permalink) +
           '" class="permalink-result">' +
           '<div class="image-wrapper">' +
           imageHTML +
@@ -271,13 +381,12 @@ jQuery(document).ready(function ($) {
           stockBadge +
           '</div>' +
           '<h2 class="title-result">' +
-          item.title +
+          escapeFilterText(item.title) +
           "</h2>" +
           rating +
+          sku +
           price +
-          '<p class="excerpt-result">' +
-          item.excerpt +
-          "</p>" +
+          (showResultPart('show_result_excerpt') ? '<p class="excerpt-result">' + escapeFilterText(item.excerpt) + '</p>' : '') +
           "</a>" +
           productAction +
           "</div>"
@@ -288,8 +397,30 @@ jQuery(document).ready(function ($) {
     });
 
     if (!hasResults && $('.instant-search-section').length) {
-      $('.instant-search-section').first().html("<p>" + __("No results found.", "speedy-search") + "</p>");
+      let $first = $('.instant-search-section').first();
+
+      if ($first.data('type') === 'product') {
+        $first.html(productEmptyHtml());
+      } else {
+        $first.html("<p>" + __("No results found.", "speedy-search") + "</p>");
+      }
     }
+
+    updateFetchTime($('.instant-search-results'), data);
+  }
+
+  function updateFetchTime($results, data) {
+    if (!$results || !$results.length) {
+      return;
+    }
+
+    $results.children('.snappy-fetch-time').remove();
+
+    if (!snappy_search_object.options?.show_fetch_time || !data || typeof data.fetch_ms !== 'number') {
+      return;
+    }
+
+    $results.append('<p class="snappy-fetch-time">' + __('Fetched in', 'speedy-search') + ' ' + data.fetch_ms + ' ms</p>');
   }
 
   function parsePrice(value) {
@@ -309,14 +440,24 @@ jQuery(document).ready(function ($) {
     return currentUrl.toString();
   }
 
-  function setupProductFilters(products) {
+  function setupProductFilters(products, mode) {
     if (!filters_enabled || !products_enabled || !has_active_product_filters) {
       return;
     }
 
     let $filters = $('.snappy-product-filters');
+    let fromFacets = mode === 'facets' && catalogReady();
+    let shrink = mode === 'shrink' && catalogReady();
+    let remembered = rememberFilterSelections($filters);
 
-    if (price_range_filter_enabled) {
+    if (fromFacets) {
+      products = facetsToProducts(catalog_facets);
+    }
+
+    if (price_range_filter_enabled && !shrink) {
+      if (fromFacets) {
+        applyCatalogPriceBounds($filters, catalog_facets.price || {});
+      } else {
       let prices = $.map(products, function (item) {
         return parsePrice(item.price);
       }).filter(function (price) {
@@ -337,6 +478,7 @@ jQuery(document).ready(function ($) {
         $filters.find('.filter-price-max-label').text(maxPrice.toFixed(2));
         updatePriceRangeTrack($filters, minPrice, maxPrice, minPrice, maxPrice);
       }
+      }
     }
 
     if (category_filter_enabled) {
@@ -350,6 +492,414 @@ jQuery(document).ready(function ($) {
     if (custom_field_filter_enabled) {
       populateCustomFieldFilters($filters, products);
     }
+
+    if (acf_field_filter_enabled) {
+      populateAcfFieldFilters($filters, products);
+    }
+
+    if (shrink || fromFacets) {
+      restoreFilterSelections($filters, remembered);
+    }
+
+    updateResetFiltersState($filters);
+  }
+
+  function catalogReady() {
+    return catalog_enabled && !!catalog_facets;
+  }
+
+  function rememberFacets(data) {
+    if (data && data.product_facets) {
+      catalog_facets = data.product_facets;
+    }
+  }
+
+  function facetsToProducts(facets) {
+    return [{
+      price: 0,
+      categories: facets.categories || [],
+      attributes: facets.attributes || {},
+      custom_fields: facets.custom_fields || {},
+      acf_fields: facets.acf_fields || {}
+    }];
+  }
+
+  function applyBrowseFilters() {
+    if (catalogReady()) {
+      setupProductFilters([], 'facets');
+      return;
+    }
+
+    setupProductFilters((browse_results.products || latest_results.products || []));
+  }
+
+  function applySearchFilters(products) {
+    if (catalogReady()) {
+      setupProductFilters(products, 'shrink');
+      return;
+    }
+
+    setupProductFilters(products);
+  }
+
+  function applyCatalogPriceBounds($filters, price) {
+    let minPrice = Math.floor(parsePrice(price.min));
+    let maxPrice = Math.ceil(parsePrice(price.max));
+
+    if (minPrice > maxPrice) {
+      let swap = minPrice;
+      minPrice = maxPrice;
+      maxPrice = swap;
+    }
+
+    let $min = $filters.find('.filter-price-min');
+    let $max = $filters.find('.filter-price-max');
+    let ready = !!$filters.data('catalog-price-ready');
+
+    $min.attr('min', minPrice).attr('max', maxPrice);
+    $max.attr('min', minPrice).attr('max', maxPrice);
+
+    if (!ready) {
+      $min.val(minPrice);
+      $max.val(maxPrice);
+      $filters.data('catalog-price-ready', 1);
+    }
+
+    $filters.data('min-price', minPrice);
+    $filters.data('max-price', maxPrice);
+    $filters.find('.filter-price-min-label').text(parsePrice($min.val()).toFixed(2));
+    $filters.find('.filter-price-max-label').text(parsePrice($max.val()).toFixed(2));
+    updatePriceRangeTrack($filters, parsePrice($min.val()), parsePrice($max.val()), minPrice, maxPrice);
+  }
+
+  function collectCatalogFilters($filters) {
+    let filters = {};
+    let category = String($filters.find('.filter-product-category').val() || '').trim();
+
+    if (category) {
+      filters.category = category;
+    }
+
+    let rating = parseFloat($filters.find('.filter-rating').val() || '0');
+
+    if (rating > 0) {
+      filters.rating = rating;
+    }
+
+    $filters.find('.filter-product-attribute').each(function () {
+      let selected = String($(this).val() || '').trim();
+      let key = String($(this).data('attribute-key') || '');
+
+      if (!selected || key === '') {
+        return;
+      }
+
+      if (!filters.attributes) {
+        filters.attributes = {};
+      }
+
+      filters.attributes[key] = selected;
+    });
+
+    $filters.find('.filter-custom-field').each(function () {
+      let selected = String($(this).val() || '').trim();
+      let key = normalizeCustomFieldKey($(this).data('field-key'));
+
+      if (!selected || key === '') {
+        return;
+      }
+
+      if (!filters.custom_fields) {
+        filters.custom_fields = {};
+      }
+
+      filters.custom_fields[key] = selected;
+    });
+
+    $filters.find('.filter-acf-field').each(function () {
+      let selected = String($(this).val() || '').trim();
+      let key = normalizeCustomFieldKey($(this).data('field-key'));
+
+      if (!selected || key === '') {
+        return;
+      }
+
+      if (!filters.acf_fields) {
+        filters.acf_fields = {};
+      }
+
+      filters.acf_fields[key] = selected;
+    });
+
+    if (price_range_filter_enabled && $filters.data('catalog-price-ready')) {
+      let minBound = parsePrice($filters.data('min-price'));
+      let maxBound = parsePrice($filters.data('max-price'));
+      let minPrice = parsePrice($filters.find('.filter-price-min').val());
+      let maxPrice = parsePrice($filters.find('.filter-price-max').val());
+
+      if (minPrice !== minBound || maxPrice !== maxBound) {
+        filters.min_price = minPrice;
+        filters.max_price = maxPrice;
+      }
+    }
+
+    return filters;
+  }
+
+  function catalogFiltersActive($filters) {
+    return Object.keys(collectCatalogFilters($filters)).length > 0;
+  }
+
+  function updateResetFiltersState($filters) {
+    if (!$filters || !$filters.length) {
+      $filters = $('.snappy-product-filters');
+    }
+
+    $filters.find('.snappy-clear-filters-button, .snappy-reset-filters-button').prop('disabled', !catalogFiltersActive($filters));
+  }
+
+  function fetchCatalogProducts() {
+    let $filters = $('.snappy-product-filters');
+    let $result = $('.instant-search-result');
+    let started = Date.now();
+
+    if ($result.length) {
+      $result.addClass('skeleton-loading');
+    }
+
+    $.ajax({
+      url: latest_endpoint,
+      data: { catalog_filters: JSON.stringify(collectCatalogFilters($filters)) },
+      dataType: 'json',
+      success: function (data) {
+        data = data || {};
+        data.fetch_ms = Date.now() - started;
+        rememberFacets(data);
+        browse_results = data;
+        latest_results = browse_results;
+        applyBrowseFilters();
+        renderSections(latest_results);
+        $('.instant-search-wrapper').show();
+        $('.snappy-search-close').show();
+      },
+      error: function () {
+        $result.removeClass('skeleton-loading');
+      }
+    });
+  }
+
+  function escapeFilterText(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function activeFilterLabels($filters) {
+    let labels = [];
+    let filters = collectCatalogFilters($filters);
+
+    if (filters.category) {
+      labels.push(__('Category', 'speedy-search') + ': ' + $filters.find('.filter-product-category option:selected').text());
+    }
+
+    if (filters.rating) {
+      labels.push(__('Rating', 'speedy-search') + ': ' + $filters.find('.filter-rating option:selected').text());
+    }
+
+    if (filters.attributes) {
+      $filters.find('.filter-product-attribute').each(function () {
+        let selected = String($(this).val() || '').trim();
+
+        if (!selected) {
+          return;
+        }
+
+        let label = $(this).prev('label').text();
+        labels.push(label + ': ' + $(this).find('option:selected').text());
+      });
+    }
+
+    if (filters.custom_fields) {
+      $filters.find('.filter-custom-field').each(function () {
+        let selected = String($(this).val() || '').trim();
+
+        if (!selected) {
+          return;
+        }
+
+        labels.push($(this).prev('label').text() + ': ' + $(this).find('option:selected').text());
+      });
+    }
+
+    if (filters.acf_fields) {
+      $filters.find('.filter-acf-field').each(function () {
+        let selected = String($(this).val() || '').trim();
+
+        if (!selected) {
+          return;
+        }
+
+        labels.push($(this).prev('label').text() + ': ' + $(this).find('option:selected').text());
+      });
+    }
+
+    if (filters.min_price != null || filters.max_price != null) {
+      labels.push(__('Price', 'speedy-search') + ': ' + $filters.find('.filter-price-min-label').text() + ' - ' + $filters.find('.filter-price-max-label').text());
+    }
+
+    return labels;
+  }
+
+  function clearProductFilters($filters) {
+    $filters.find('select').val('');
+    $filters.find('.filter-rating').val('0');
+
+    if (!price_range_filter_enabled || !$filters.data('catalog-price-ready')) {
+      return;
+    }
+
+    let minPrice = parsePrice($filters.data('min-price'));
+    let maxPrice = parsePrice($filters.data('max-price'));
+    $filters.find('.filter-price-min').val(minPrice);
+    $filters.find('.filter-price-max').val(maxPrice);
+    $filters.find('.filter-price-min-label').text(minPrice.toFixed(2));
+    $filters.find('.filter-price-max-label').text(maxPrice.toFixed(2));
+    updatePriceRangeTrack($filters, minPrice, maxPrice, minPrice, maxPrice);
+  }
+
+  function productEmptyHtml() {
+    let query = $.trim($(selector).val());
+    let $filters = $('.snappy-product-filters');
+    let labels = activeFilterLabels($filters);
+
+    if (catalogReady() && query.length >= characters && labels.length) {
+      return '<p><a href="#" class="snappy-clear-search-filter">' + escapeFilterText(__('Clear search to filter all products by ', 'speedy-search') + labels.join(', ')) + '</a></p>';
+    }
+
+    if (catalogReady() && query.length < characters && labels.length) {
+      return '<p>' + __('No products match these filters.', 'speedy-search') + ' <a href="#" class="snappy-clear-filters">' + __('Clear filters', 'speedy-search') + '</a></p>';
+    }
+
+    return '<p>' + __('No results found.', 'speedy-search') + '</p>';
+  }
+
+  function rememberFilterSelections($filters) {
+    let remembered = {
+      category: selectionOf($filters.find('.filter-product-category')),
+      rating: selectionOf($filters.find('.filter-rating')),
+      attributes: {},
+      custom: {},
+      acf: {}
+    };
+
+    $filters.find('.filter-product-attribute').each(function () {
+      let key = String($(this).data('attribute-key') || '');
+
+      if (key) {
+        remembered.attributes[key] = selectionOf($(this));
+      }
+    });
+
+    $filters.find('.filter-custom-field').each(function () {
+      let key = normalizeCustomFieldKey($(this).data('field-key'));
+
+      if (key) {
+        remembered.custom[key] = selectionOf($(this));
+      }
+    });
+
+    $filters.find('.filter-acf-field').each(function () {
+      let key = normalizeCustomFieldKey($(this).data('field-key'));
+
+      if (key) {
+        remembered.acf[key] = selectionOf($(this));
+      }
+    });
+
+    return remembered;
+  }
+
+  function selectionOf($select) {
+    if (!$select.length) {
+      return { value: '', text: '' };
+    }
+
+    return {
+      value: String($select.val() || ''),
+      text: $select.find('option:selected').text()
+    };
+  }
+
+  function restoreFilterSelections($filters, remembered) {
+    restoreSelect($filters.find('.filter-product-category'), remembered.category);
+    restoreSelect($filters.find('.filter-rating'), remembered.rating);
+
+    $.each(remembered.attributes, function (key, item) {
+      let $select = $filters.find('.filter-product-attribute').filter(function () {
+        return String($(this).data('attribute-key')) === String(key);
+      });
+
+      if (!$select.length && item.value) {
+        $filters.find('.product-attribute-filters').append(
+          '<label>' + escapeFilterText(key) + '</label>' +
+          '<select class="filter-product-attribute" data-attribute-key="' + escapeFilterText(key) + '"></select>'
+        );
+        $select = $filters.find('.filter-product-attribute').filter(function () {
+          return String($(this).data('attribute-key')) === String(key);
+        });
+      }
+
+      restoreSelect($select, item);
+    });
+
+    $.each(remembered.custom, function (key, item) {
+      restoreKeyedSelect($filters.find('.custom-field-filters'), '.filter-custom-field', key, item);
+    });
+
+    $.each(remembered.acf, function (key, item) {
+      restoreKeyedSelect($filters.find('.acf-field-filters'), '.filter-acf-field', key, item);
+    });
+  }
+
+  function restoreKeyedSelect($bucket, selectorClass, key, item) {
+    let $select = $bucket.find(selectorClass).filter(function () {
+      return normalizeCustomFieldKey($(this).data('field-key')) === key;
+    });
+
+    if (!$select.length && item.value) {
+      $bucket.append(
+        '<label>' + escapeFilterText(normalizeCustomFieldLabel(key)) + '</label>' +
+        '<select class="' + selectorClass.replace('.', '') + '" data-field-key="' + escapeFilterText(key) + '"></select>'
+      );
+      $select = $bucket.find(selectorClass).filter(function () {
+        return normalizeCustomFieldKey($(this).data('field-key')) === key;
+      });
+    }
+
+    restoreSelect($select, item);
+  }
+
+  function restoreSelect($select, item) {
+    if (!$select || !$select.length || !item || !item.value) {
+      return;
+    }
+
+    let exists = false;
+
+    $select.find('option').each(function () {
+      if (String($(this).val()) === String(item.value)) {
+        exists = true;
+        return false;
+      }
+    });
+
+    if (!exists) {
+      $select.append($('<option>').val(item.value).text(item.text || item.value));
+    }
+
+    $select.val(item.value);
   }
 
   function getFilteredProducts(products) {
@@ -374,8 +924,9 @@ jQuery(document).ready(function ($) {
       let customFieldsMatch = custom_field_filter_enabled ? matchCustomFieldFilters($filters, item) : true;
       let categoryMatch = category_filter_enabled ? matchCategoryFilter($filters, item) : true;
       let attributeMatch = attribute_filter_enabled ? matchProductAttributeFilters($filters, item) : true;
+      let acfFieldsMatch = acf_field_filter_enabled ? matchAcfFieldFilters($filters, item) : true;
 
-      return rating >= minRating && price >= minPrice && price <= maxPrice && customFieldsMatch && categoryMatch && attributeMatch;
+      return rating >= minRating && price >= minPrice && price <= maxPrice && customFieldsMatch && categoryMatch && attributeMatch && acfFieldsMatch;
     });
   }
 
@@ -385,7 +936,7 @@ jQuery(document).ready(function ($) {
     }
 
     $(document).off('change.snappyFilters input.snappyFilters', '.snappy-product-filters input, .snappy-product-filters select');
-    $(document).on('change.snappyFilters input.snappyFilters', '.snappy-product-filters input, .snappy-product-filters select', function () {
+    $(document).on('change.snappyFilters input.snappyFilters', '.snappy-product-filters input, .snappy-product-filters select', function (event) {
       let $filters = $('.snappy-product-filters');
       if (price_range_filter_enabled) {
         let minPrice = parsePrice($filters.find('.filter-price-min').val());
@@ -408,7 +959,59 @@ jQuery(document).ready(function ($) {
         updatePriceRangeTrack($filters, minPrice, maxPrice, minBound, maxBound);
       }
 
+      updateResetFiltersState($filters);
+
+      let query = $.trim($(selector).val());
+      let isPrice = $(this).hasClass('filter-price-min') || $(this).hasClass('filter-price-max');
+
+      if (catalogReady() && query.length < characters) {
+        if (isPrice && event.type === 'input') {
+          return;
+        }
+
+        if (catalogFiltersActive($filters)) {
+          fetchCatalogProducts();
+        } else if (browse_results && Object.keys(browse_results).length) {
+          latest_results = browse_results;
+          applyBrowseFilters();
+          renderSections(latest_results);
+        }
+
+        return;
+      }
+
       renderSections(latest_results);
+    });
+
+    $(document).off('click.snappyClearFilters', '.snappy-clear-filters');
+    $(document).on('click.snappyClearFilters', '.snappy-clear-filters', function (e) {
+      e.preventDefault();
+      clearProductFilters($('.snappy-product-filters'));
+      updateResetFiltersState($('.snappy-product-filters'));
+
+      let query = $.trim($(selector).val());
+
+      // A typed search already has the unfiltered hits in latest_results, so re-render those instead of replacing them with latest.
+      if (query.length >= characters) {
+        renderSections(latest_results);
+        return;
+      }
+
+      fetchCatalogProducts();
+    });
+
+    $(document).off('click.snappyClearSearch', '.snappy-clear-search-filter');
+    $(document).on('click.snappyClearSearch', '.snappy-clear-search-filter', function (e) {
+      e.preventDefault();
+      $(selector).val('');
+      fresh_popup = true;
+
+      if (catalogFiltersActive($('.snappy-product-filters'))) {
+        fetchCatalogProducts();
+      } else if (browse_results && Object.keys(browse_results).length) {
+        latest_results = browse_results;
+        showLatestResults();
+      }
     });
   }
 
@@ -483,7 +1086,7 @@ jQuery(document).ready(function ($) {
 
     $.each(ids, function (_, id) {
       let sel = selected === id ? ' selected' : '';
-      options += '<option value="' + id + '"' + sel + '>' + byId[id] + '</option>';
+      options += '<option value="' + escapeFilterText(id) + '"' + sel + '>' + escapeFilterText(byId[id]) + '</option>';
     });
 
     $select.html(options);
@@ -585,12 +1188,12 @@ jQuery(document).ready(function ($) {
 
       $.each(slugs, function (_, slug) {
         let sel = selected === slug ? ' selected' : '';
-        options += '<option value="' + slug.replace(/"/g, '&quot;') + '"' + sel + '>' + slugNames[slug].replace(/</g, '&lt;') + '</option>';
+        options += '<option value="' + escapeFilterText(slug) + '"' + sel + '>' + escapeFilterText(slugNames[slug]) + '</option>';
       });
 
       $container.append(
-        '<label>' + label.replace(/</g, '&lt;') + '</label>' +
-        '<select class="filter-product-attribute" data-attribute-key="' + String(attrKey).replace(/"/g, '&quot;') + '">' +
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-product-attribute" data-attribute-key="' + escapeFilterText(attrKey) + '">' +
           options +
         '</select>'
       );
@@ -735,12 +1338,12 @@ jQuery(document).ready(function ($) {
 
       $.each(valueKeys, function (_, value) {
         let selectedAttr = selected === value ? ' selected' : '';
-        options += '<option value="' + value + '"' + selectedAttr + '>' + value + '</option>';
+        options += '<option value="' + escapeFilterText(value) + '"' + selectedAttr + '>' + escapeFilterText(value) + '</option>';
       });
 
       $container.append(
-        '<label>' + label + '</label>' +
-        '<select class="filter-custom-field" data-field-key="' + fieldKey + '">' +
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-custom-field" data-field-key="' + escapeFilterText(fieldKey) + '">' +
           options +
         '</select>'
       );
@@ -755,6 +1358,110 @@ jQuery(document).ready(function ($) {
       let selected = String($(this).val() || '').trim();
       let fieldKey = normalizeCustomFieldKey($(this).data('field-key'));
       let itemValues = normalizeCustomFieldValues(productCustomFields[fieldKey]);
+
+      if (selected && $.inArray(selected, itemValues) === -1) {
+        isMatch = false;
+        return false;
+      }
+    });
+
+    return isMatch;
+  }
+
+  function populateAcfFieldFilters($filters, products) {
+    let fieldValues = {};
+    let selectedValues = {};
+    let $container = $filters.find('.acf-field-filters');
+
+    if (!$container.length) {
+      return;
+    }
+
+    $container.find('.filter-acf-field').each(function () {
+      selectedValues[$(this).data('field-key')] = $(this).val();
+    });
+
+    $.each(products, function (_, item) {
+      if (!item.acf_fields || typeof item.acf_fields !== 'object') {
+        return;
+      }
+
+      $.each(item.acf_fields, function (rawKey, rawValue) {
+        let key = normalizeCustomFieldKey(rawKey);
+        let values = normalizeCustomFieldValues(rawValue);
+
+        if (!key || !values.length) {
+          return;
+        }
+
+        if (!fieldValues[key]) {
+          fieldValues[key] = {};
+        }
+
+        $.each(values, function (_, value) {
+          fieldValues[key][value] = true;
+        });
+      });
+    });
+
+    $container.empty();
+
+    let orderedAcfKeys = Array.isArray(snappy_search_object.options?.filters_acf_fields_ordered_keys)
+      ? snappy_search_object.options.filters_acf_fields_ordered_keys
+      : [];
+    let fieldsToRender = [];
+    let acfSeen = {};
+
+    $.each(orderedAcfKeys, function (_, k) {
+      let key = normalizeCustomFieldKey(k);
+
+      if (fieldValues[key] && Object.keys(fieldValues[key]).length && !acfSeen[key]) {
+        fieldsToRender.push(key);
+        acfSeen[key] = true;
+      }
+    });
+
+    $.each(Object.keys(fieldValues).sort(), function (_, fieldKey) {
+      if (!acfSeen[fieldKey] && fieldValues[fieldKey] && Object.keys(fieldValues[fieldKey]).length) {
+        fieldsToRender.push(fieldKey);
+        acfSeen[fieldKey] = true;
+      }
+    });
+
+    $.each(fieldsToRender, function (_, fieldKey) {
+      let values = fieldValues[fieldKey];
+      let valueKeys = Object.keys(values).sort();
+
+      if (!valueKeys.length) {
+        return;
+      }
+
+      let label = normalizeCustomFieldLabel(fieldKey);
+      let selected = selectedValues[fieldKey] || '';
+      let options = '<option value="">' + __('All', 'speedy-search') + '</option>';
+
+      $.each(valueKeys, function (_, value) {
+        let selectedAttr = selected === value ? ' selected' : '';
+        options += '<option value="' + escapeFilterText(value) + '"' + selectedAttr + '>' + escapeFilterText(value) + '</option>';
+      });
+
+      $container.append(
+        '<label>' + escapeFilterText(label) + '</label>' +
+        '<select class="filter-acf-field" data-field-key="' + escapeFilterText(fieldKey) + '">' +
+          options +
+        '</select>'
+      );
+    });
+  }
+
+  function matchAcfFieldFilters($filters, item) {
+    let isMatch = true;
+    let productAcfFields = item.acf_fields && typeof item.acf_fields === 'object' ? item.acf_fields : {};
+
+    $filters.find('.filter-acf-field').each(function () {
+      let selected = String($(this).val() || '').trim();
+      let fieldKey = normalizeCustomFieldKey($(this).data('field-key'));
+      let itemValues = normalizeCustomFieldValues(productAcfFields[fieldKey]);
 
       if (selected && $.inArray(selected, itemValues) === -1) {
         isMatch = false;
@@ -793,6 +1500,94 @@ jQuery(document).ready(function ($) {
     }
   }
 
+  function popularPosition() {
+    let position = snappy_search_object.options?.popular?.position || 'under_input';
+
+    if (position !== 'above_tabs' && position !== 'below_tabs' && position !== 'below_results') {
+      return 'under_input';
+    }
+
+    return position;
+  }
+
+  function popularHeadingHtml(popular) {
+    let heading = Object.prototype.hasOwnProperty.call(popular, 'heading')
+      ? popular.heading
+      : __('Popular Searches', 'speedy-search');
+
+    if (!heading) {
+      return '';
+    }
+
+    return '<p class="popular">' + escapeFilterText(String(heading)) + '</p>';
+  }
+
+  function popularMarkup() {
+    let popular = snappy_search_object.options?.popular || {};
+
+    if (!popular.enabled) {
+      return '';
+    }
+
+    let terms = snappy_search_object.popular;
+
+    if (!Array.isArray(terms) || !terms.length) {
+      return '';
+    }
+
+    let links = '';
+
+    $.each(terms, function (_, term) {
+      if (!term || !term.term) {
+        return;
+      }
+
+      links += '<a href="javascript:void(0);" class="search-term">' + escapeFilterText(String(term.term)) + '</a>';
+    });
+
+    if (!links) {
+      return '';
+    }
+
+    return '<div class="popular-searches">' + popularHeadingHtml(popular) + links + '</div>';
+  }
+
+  function popularSlotHtml(slot, hasTabs) {
+    let position = popularPosition();
+
+    if (position === 'under_input') {
+      return '';
+    }
+
+    if (position === 'below_tabs' && !hasTabs) {
+      position = 'above_tabs';
+    }
+
+    if (position !== slot) {
+      return '';
+    }
+
+    return popularMarkup();
+  }
+
+  function placeUnderInputPopular($form) {
+    if (popularPosition() !== 'under_input' || !$form || !$form.length) {
+      return;
+    }
+
+    if ($form.parent().children('.popular-searches').length) {
+      return;
+    }
+
+    let html = popularMarkup();
+
+    if (!html) {
+      return;
+    }
+
+    $form.after(html);
+  }
+
   function buildInitialSearchForm() {
     if (postTypes.length === 0) return ''; // nothing enabled
 
@@ -820,15 +1615,9 @@ jQuery(document).ready(function ($) {
         '</div>\n';
     });
 
-    let popularHTML = '';
-
-    if (Array.isArray(popular) && popular.length > 0) {
-      popularHTML = `
-        <div class="popular-searches">
-          <div class="popular-terms"></div>
-        </div>
-      `;
-    }
+    let popularAbove = popularSlotHtml('above_tabs', showTabs);
+    let popularBelowTabs = popularSlotHtml('below_tabs', showTabs);
+    let popularBelowResults = popularSlotHtml('below_results', showTabs);
 
     let filtersHTML = '';
 
@@ -842,6 +1631,7 @@ jQuery(document).ready(function ($) {
               <i class="fas fa-chevron-up toggle-caret-up"></i>
             </span>
           </h4>
+          <button type="button" class="snappy-clear-filters snappy-clear-filters-button" disabled>${__('Reset Filters', 'speedy-search')}</button>
           <div class="product-filters-body">
           ${price_range_filter_enabled ? `
           <label>${__('Price Range', 'speedy-search')}</label>
@@ -869,6 +1659,8 @@ jQuery(document).ready(function ($) {
           </select>` : ''}
           ${attribute_filter_enabled ? '<div class="product-attribute-filters"></div>' : ''}
           ${custom_field_filter_enabled ? '<div class="custom-field-filters"></div>' : ''}
+          ${acf_field_filter_enabled ? '<div class="acf-field-filters"></div>' : ''}
+          <button type="button" class="snappy-clear-filters snappy-reset-filters-button" disabled>${__('Reset Filters', 'speedy-search')}</button>
           </div>
         </div>
       `;
@@ -876,12 +1668,14 @@ jQuery(document).ready(function ($) {
 
     let searchForm = `
       <div class="instant-search-wrapper">
-        ${popularHTML}
+        ${popularAbove}
         ${tabsHTML}
+        ${popularBelowTabs}
         <div class="instant-search-layout">
           ${filtersHTML}
           <div class="instant-search-results">
             ${sectionsHTML}
+            ${popularBelowResults}
           </div>
         </div>
       </div>

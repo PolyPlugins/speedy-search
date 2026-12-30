@@ -98,6 +98,14 @@ class Filters {
 		);
 
 		add_settings_field(
+			'filters_catalog_enabled',
+			__('Filter the full catalog?', 'speedy-search'),
+			array($this, 'filters_catalog_enabled_render'),
+			'speedy_search_filters_polyplugins',
+			'speedy_search_filters_section_polyplugins'
+		);
+
+		add_settings_field(
 			'filters_rating_enabled',
 			__('Rating Filter?', 'speedy-search'),
 			array($this, 'filters_rating_enabled_render'),
@@ -133,6 +141,14 @@ class Filters {
 			'filters_attributes',
 			__('Product Attributes', 'speedy-search'),
 			array($this, 'filters_attributes_render'),
+			'speedy_search_filters_polyplugins',
+			'speedy_search_filters_section_polyplugins'
+		);
+
+		add_settings_field(
+			'filters_acf_fields',
+			__('ACF Fields', 'speedy-search'),
+			array($this, 'filters_acf_fields_render'),
 			'speedy_search_filters_polyplugins',
 			'speedy_search_filters_section_polyplugins'
 		);
@@ -185,6 +201,21 @@ class Filters {
 	}
 
   /**
+   * Render the full-catalog filter toggle.
+   *
+   * @return void
+   */
+  public function filters_catalog_enabled_render() {
+    $option = Utils::get_option('filters_catalog_enabled');
+    ?>
+    <div class="form-check form-switch">
+      <input type="checkbox" name="speedy_search_settings_polyplugins[filters_catalog_enabled]" class="form-check-input" role="switch" <?php checked(1, $option, true); ?> /> <?php esc_html_e('Yes', 'speedy-search'); ?>
+    </div>
+    <p><strong><?php esc_html_e('When the search box is empty, filters load matching products from the whole catalog, up to the Products result limit. A typed search still filters only its hits. Re-index products after turning this on.', 'speedy-search'); ?></strong></p>
+    <?php
+  }
+
+  /**
 	 * Render Rating Filter Enabled Field
 	 *
 	 * @return void
@@ -235,6 +266,17 @@ class Filters {
     ?>
     <input type="text" name="speedy_search_settings_polyplugins[filters_attributes]" value="<?php echo esc_attr($option); ?>" />
     <p><strong><?php esc_html_e('WooCommerce attribute keys to show as filters, comma-separated. Use global attributes as pa_color or color; local attributes as attr_key. Example: pa_color, pa_size', 'speedy-search'); ?></strong></p>
+    <?php
+  }
+
+  /**
+   * @return void
+   */
+  public function filters_acf_fields_render() {
+    $option = Utils::get_option('filters_acf_fields');
+    ?>
+    <input type="text" name="speedy_search_settings_polyplugins[filters_acf_fields]" value="<?php echo esc_attr($option); ?>" />
+    <p><strong><?php esc_html_e('Add ACF field names separated by commas to show as filters. Example: material,warranty_length', 'speedy-search'); ?></strong></p>
     <?php
   }
 

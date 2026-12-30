@@ -158,14 +158,14 @@ class Log {
     // Create .htaccess file
     $htaccess_file = $log_dir . '/.htaccess';
     if (!file_exists($htaccess_file)) {
-      file_put_contents($htaccess_file, 'deny from all');
+      file_put_contents($htaccess_file, 'Require all denied');
     }
 
     // Parent uploads/logs may contain other data; deny web access there too.
     $logs_parent    = dirname($log_dir);
     $parent_htaccess = $logs_parent . '/.htaccess';
     if (is_dir($logs_parent) && !file_exists($parent_htaccess)) {
-      file_put_contents($parent_htaccess, 'deny from all');
+      file_put_contents($parent_htaccess, 'Require all denied');
     }
 
     self::prune_logs_older_than_seven_days();

@@ -28,6 +28,8 @@ class Notices {
   }
 
   public function maybe_show_notice() {
+    $this->maybe_show_standalone_search_notice();
+
     $is_dismissed = get_option('speedy_search_notice_dismissed_polyplugins');
 
     if ($is_dismissed) {
@@ -64,9 +66,95 @@ class Notices {
       if ($this->version == '1.7.0') {
         $this->notice_170();
       }
+      if ($this->version == '1.8.0') {
+        $this->notice_180();
+      }
     }
 
     $this->maybe_show_sqlite_notice();
+    $this->maybe_show_catalog_facets_notice();
+  }
+
+  /**
+   * Warn when the standalone search.php file does not match the plugin version.
+   *
+   * @return void
+   */
+  public function maybe_show_standalone_search_notice() {
+    if (!current_user_can('manage_options')) {
+      return;
+    }
+
+    $search_file = ABSPATH . 'search.php';
+
+    if (!file_exists($search_file)) {
+      return;
+    }
+
+    $standalone_version = $this->get_standalone_search_version($search_file);
+
+    if ($standalone_version === $this->version) {
+      return;
+    }
+
+    ?>
+    <div class="notice notice-warning speedy-search speedy-search-standalone-notice">
+      <p>
+        <?php
+        echo esc_html(
+          sprintf(
+            /* translators: 1: standalone search version or unknown, 2: plugin version */
+            __('Standalone Snappy Search is out of date. Update search.php to version %2$s. The current standalone version is %1$s.', 'speedy-search'),
+            $standalone_version !== '' ? $standalone_version : __('unknown', 'speedy-search'),
+            $this->version
+          )
+        );
+        ?>
+      </p>
+    </div>
+    <?php
+  }
+
+  /**
+   * Read the VERSION constant from the standalone search.php file.
+   *
+   * @param  string $search_file Full path to search.php.
+   * @return string
+   */
+  private function get_standalone_search_version($search_file) {
+    $contents = file_get_contents($search_file);
+
+    if ($contents === false) {
+      return '';
+    }
+
+    if (preg_match("/const VERSION = '([^']+)'/", $contents, $matches)) {
+      return $matches[1];
+    }
+
+    return '';
+  }
+
+  /**
+   * Ask for a product reindex when catalog filters are on and the choice list is missing.
+   *
+   * @return void
+   */
+  public function maybe_show_catalog_facets_notice() {
+    if (!current_user_can('manage_options')) {
+      return;
+    }
+
+    if (!Product_Facets::is_enabled() || Product_Facets::is_ready()) {
+      return;
+    }
+
+    ?>
+    <div class="notice notice-warning speedy-search">
+      <p><?php echo esc_html__('Filter the full catalog is on, but the product choice list has not been built. Re-index products to use it.', 'speedy-search'); ?></p>
+      <a href="admin.php?page=speedy-search"><?php echo esc_html__('Re-index', 'speedy-search'); ?></a>
+    </div>
+    <?php
   }
 
   public function notice_110() {
@@ -185,6 +273,16 @@ class Notices {
   }
 
   public function notice_170() {
+    ?>
+    <div class="notice notice-success is-dismissible speedy-search" style="padding-bottom: 10px;">
+      <p><?php echo esc_html__('Snappy Search has been updated.', 'speedy-search'); ?></p>
+      
+      <a href="https://wordpress.org/plugins/speedy-search/#developers" target="_blank"><?php echo esc_html__('View Changelog', 'speedy-search'); ?></a>
+    </div>
+    <?php
+  }
+
+  public function notice_180() {
     ?>
     <div class="notice notice-success is-dismissible speedy-search" style="padding-bottom: 10px;">
       <p><?php echo esc_html__('Snappy Search has been updated.', 'speedy-search'); ?></p>

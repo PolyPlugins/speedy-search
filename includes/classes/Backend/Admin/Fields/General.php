@@ -88,9 +88,57 @@ class General
 		);
 
 		add_settings_field(
-			'debug_enabled',
-			__('Debug logging?', 'speedy-search'),
-			array($this, 'debug_enabled_render'),
+			'show_result_image',
+			__('Show image?', 'speedy-search'),
+			array($this, 'show_result_image_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_excerpt',
+			__('Show excerpt?', 'speedy-search'),
+			array($this, 'show_result_excerpt_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_rating',
+			__('Show star rating?', 'speedy-search'),
+			array($this, 'show_result_rating_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_price',
+			__('Show price?', 'speedy-search'),
+			array($this, 'show_result_price_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_sku',
+			__('Show SKU?', 'speedy-search'),
+			array($this, 'show_result_sku_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_stock',
+			__('Show out of stock badge?', 'speedy-search'),
+			array($this, 'show_result_stock_render'),
+			'speedy_search_general_polyplugins',
+			'speedy_search_general_section_polyplugins'
+		);
+
+		add_settings_field(
+			'show_result_cart',
+			__('Show add to cart?', 'speedy-search'),
+			array($this, 'show_result_cart_render'),
 			'speedy_search_general_polyplugins',
 			'speedy_search_general_section_polyplugins'
 		);
@@ -164,20 +212,108 @@ class General
 	}
 
 	/**
-	 * Render debug logging toggle (feeds Log when enabled)
+	 * Whether a result display switch is on. Missing keys stay on, except SKU.
+	 *
+	 * @param string $key Option key.
+	 * @return bool
+	 */
+	private function result_part_enabled($key)
+	{
+		$options = Utils::get_options();
+
+		if (!is_array($options) || !array_key_exists($key, $options)) {
+			return $key !== 'show_result_sku';
+		}
+
+		return (bool) $options[$key];
+	}
+
+	/**
+	 * Render a result display switch.
+	 *
+	 * @param string $key         Option key.
+	 * @param string $description Help text under the switch.
+	 * @return void
+	 */
+	private function render_result_part_switch($key, $description)
+	{
+		$option = $this->result_part_enabled($key) ? 1 : 0;
+		?>
+		<div class="form-check form-switch">
+			<input type="checkbox" name="speedy_search_settings_polyplugins[<?php echo esc_attr($key); ?>]" class="form-check-input" role="switch" <?php checked(1, $option, true); ?> /> <?php esc_html_e('Yes', 'speedy-search'); ?>
+		</div>
+		<p><strong><?php echo esc_html($description); ?></strong></p>
+		<?php
+	}
+
+	/**
+	 * Render the result image switch.
 	 *
 	 * @return void
 	 */
-	public function debug_enabled_render()
+	public function show_result_image_render()
 	{
-		$options = Utils::get_option('debug');
-		$option  = isset($options['enabled']) ? $options['enabled'] : 0;
-		?>
-		<div class="form-check form-switch">
-			<input type="checkbox" name="speedy_search_settings_polyplugins[debug][enabled]" class="form-check-input" role="switch" <?php checked(1, $option, true); ?> /> <?php esc_html_e('Yes', 'speedy-search'); ?>
-		</div>
-		<p><strong><?php esc_html_e('When enabled, Snappy Search writes debug detail to the log folder under uploads.', 'speedy-search'); ?></strong></p>
-		<?php
+		$this->render_result_part_switch('show_result_image', __('When off, search results hide the image.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result excerpt switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_excerpt_render()
+	{
+		$this->render_result_part_switch('show_result_excerpt', __('When off, search results hide the excerpt.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result star rating switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_rating_render()
+	{
+		$this->render_result_part_switch('show_result_rating', __('When off, product results hide the star rating.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result price switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_price_render()
+	{
+		$this->render_result_part_switch('show_result_price', __('When off, product results hide the price.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the result SKU switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_sku_render()
+	{
+		$this->render_result_part_switch('show_result_sku', __('When on, product results show the SKU.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the out of stock badge switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_stock_render()
+	{
+		$this->render_result_part_switch('show_result_stock', __('When off, product results hide the out of stock badge.', 'speedy-search'));
+	}
+
+	/**
+	 * Render the add to cart switch.
+	 *
+	 * @return void
+	 */
+	public function show_result_cart_render()
+	{
+		$this->render_result_part_switch('show_result_cart', __('When off, product results hide Add to Cart and Select Options.', 'speedy-search'));
 	}
 
 	/**
@@ -223,10 +359,17 @@ class General
 	 */
 	public function characters_render()
 	{
-		$option = Utils::get_option('characters') ?: 4;
+		$min    = Utils::get_min_search_characters();
+		$option = Utils::get_search_characters();
 		?>
-		<input type="number" name="speedy_search_settings_polyplugins[characters]" value="<?php echo esc_html($option); ?>">
+		<input type="number" min="<?php echo esc_attr($min); ?>" name="speedy_search_settings_polyplugins[characters]" value="<?php echo esc_html($option); ?>">
 		<p><strong><?php esc_html_e('How many characters to trigger Snappy Search?', 'speedy-search'); ?></strong></p>
+		<p><strong><?php echo esc_html(sprintf(
+			/* translators: 1: minimum character count, 2: TNT Search group size */
+			__('The minimum is %1$d because TNT Search matches with %2$d-character groups. Shorter searches cannot return results.', 'speedy-search'),
+			$min,
+			$min
+		)); ?></strong></p>
 		<?php
 	}
 

@@ -161,7 +161,7 @@ class TNTSearch {
     $wp_filesystem = $this->get_wp_filesystem();
 
     if ($wp_filesystem) {
-      $wp_filesystem->put_contents($this->index_path . '.htaccess', "Deny from all\n", FS_CHMOD_FILE);
+      $wp_filesystem->put_contents($this->index_path . '.htaccess', "Require all denied\n", FS_CHMOD_FILE);
     }
   }
 

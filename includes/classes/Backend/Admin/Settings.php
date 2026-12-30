@@ -2,6 +2,7 @@
 
 namespace PolyPlugins\Speedy_Search\Backend\Admin;
 
+use PolyPlugins\Speedy_Search\Backend\Product_Facets;
 use PolyPlugins\Speedy_Search\Log;
 use PolyPlugins\Speedy_Search\Utils;
 
@@ -59,6 +60,8 @@ class Settings {
 		add_action('admin_menu', array($this, 'add_admin_menu'));
 		add_action('admin_init', array($this, 'register_settings'));
 		add_action('admin_init', array($this, 'load_setting_fields'));
+    add_action('update_option_speedy_search_settings_polyplugins', array($this, 'maybe_rebuild_product_facets'), 10, 2);
+    add_action('add_option_speedy_search_settings_polyplugins', array($this, 'maybe_rebuild_product_facets_on_add'), 10, 2);
     add_filter('plugin_action_links_' . plugin_basename($this->plugin), array($this, 'add_setting_link'));
     
     // $repo_enabled = Utils::get_option('repo_enabled');
@@ -76,6 +79,7 @@ class Settings {
 	public function add_admin_menu() {
     add_action('admin_notices', array($this, 'maybe_show_indexing_notice'));
     add_action('admin_notices', array($this, 'maybe_show_orders_indexing_notice'));
+    add_action('admin_notices', array($this, 'maybe_show_admin_products_indexing_notice'));
     add_action('admin_notices', array($this, 'maybe_show_missing_extensions_notice'));
 		add_menu_page(__('Snappy Search', 'speedy-search'), __('Snappy Search', 'speedy-search'), 'manage_options', 'speedy-search', array($this, 'options_page'), 'dashicons-search');
     add_submenu_page('speedy-search', __('General', 'speedy-search'), __('General', 'speedy-search'), 'manage_options', 'speedy-search', array($this, 'options_page'));
@@ -97,6 +101,7 @@ class Settings {
 
     add_submenu_page('speedy-search', __('Indexing', 'speedy-search'), __('Indexing', 'speedy-search'), 'manage_options', 'speedy-search-indexing', array($this, 'redirect_to_indexing_tab'));
     add_submenu_page('speedy-search', __('Advanced', 'speedy-search'), __('Advanced', 'speedy-search'), 'manage_options', 'speedy-search-advanced', array($this, 'redirect_to_advanced_tab'));
+    add_submenu_page('speedy-search', __('Debug', 'speedy-search'), __('Debug', 'speedy-search'), 'manage_options', 'speedy-search-debug', array($this, 'redirect_to_debug_tab'));
     // add_submenu_page('speedy-search', __('Repo', 'speedy-search'), __('Repo', 'speedy-search'), 'manage_options', 'speedy-search-repo', array($this, 'redirect_to_repo_tab'));
 	}
   
@@ -172,6 +177,37 @@ class Settings {
     </div>
     <?php
   }
+
+  /**
+   * Notice on the products list while the admin product index is still building.
+   *
+   * @return void
+   */
+  public function maybe_show_admin_products_indexing_notice() {
+    if (!Utils::is_admin_products_enabled()) {
+      return;
+    }
+
+    if (!current_user_can('edit_products')) {
+      return;
+    }
+
+    $screen = get_current_screen();
+
+    if (!$screen || $screen->id !== 'edit-product') {
+      return;
+    }
+
+    if (Utils::is_admin_products_index_complete()) {
+      return;
+    }
+
+    ?>
+    <div class="notice notice-warning">
+      <p><?php esc_html_e('Snappy Search is still building the admin product index. Standard WordPress product search is in use until indexing finishes.', 'speedy-search'); ?></p>
+    </div>
+    <?php
+  }
   
   /**
    * Maybe show missing extensions notice
@@ -214,6 +250,7 @@ class Settings {
 	public function load_setting_fields() {
     $field_classes = array(
       'advanced'  => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Advanced',
+      'debug'     => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Debug',
       'downloads' => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Downloads',
       'exclusions' => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Exclusions',
       'filters'   => '\PolyPlugins\Speedy_Search\Backend\Admin\Fields\Filters',
@@ -345,6 +382,12 @@ class Settings {
                 </li>
                 */ ?>
                 <li>
+                  <a href="javascript:void(0);" data-section="debug">
+                    <i class="bi bi-bug-fill"></i>
+                    <?php esc_html_e('Debug', 'speedy-search'); ?>
+                  </a>
+                </li>
+                <li>
                   <a href="javascript:void(0);" data-section="reindex">
                     <i class="bi bi-database-fill"></i>
                     <?php esc_html_e('Reindex', 'speedy-search'); ?>
@@ -448,6 +491,12 @@ class Settings {
                 do_settings_sections('speedy_search_repo_polyplugins');
                 ?>
               </div>
+
+              <div class="tab debug" style="display: none;">
+                <?php
+                do_settings_sections('speedy_search_debug_polyplugins');
+                ?>
+              </div>
             
               <?php
               settings_fields('speedy_search_polyplugins');
@@ -472,6 +521,12 @@ class Settings {
 
   public function redirect_to_advanced_tab() {
     wp_safe_redirect(admin_url('admin.php?page=speedy-search&tab=advanced'));
+
+    exit;
+  }
+
+  public function redirect_to_debug_tab() {
+    wp_safe_redirect(admin_url('admin.php?page=speedy-search&tab=debug'));
 
     exit;
   }
@@ -565,6 +620,30 @@ class Settings {
       $sanitary_values['debug']['enabled'] = false;
     }
 
+    if (isset($input['show_fetch_time']) && $input['show_fetch_time']) {
+      $sanitary_values['show_fetch_time'] = $input['show_fetch_time'] === 'on' ? true : false;
+    } else {
+      $sanitary_values['show_fetch_time'] = false;
+    }
+
+    $result_part_keys = array(
+      'show_result_image',
+      'show_result_excerpt',
+      'show_result_rating',
+      'show_result_price',
+      'show_result_sku',
+      'show_result_stock',
+      'show_result_cart',
+    );
+
+    foreach ($result_part_keys as $result_part_key) {
+      if (isset($input[$result_part_key]) && $input[$result_part_key]) {
+        $sanitary_values[$result_part_key] = $input[$result_part_key] === 'on' ? true : false;
+      } else {
+        $sanitary_values[$result_part_key] = false;
+      }
+    }
+
     if (isset($input['default_result_type']) && $input['default_result_type']) {
       if (array_key_exists($input['default_result_type'], $allowed_post_types)) {
 			  $sanitary_values['default_result_type'] = sanitize_text_field($input['default_result_type']);
@@ -590,7 +669,14 @@ class Settings {
     }
 
     if (isset($input['characters']) && is_numeric($input['characters'])) {
-			$sanitary_values['characters'] = sanitize_text_field($input['characters']);
+			$characters = (int) $input['characters'];
+			$min        = Utils::get_min_search_characters();
+
+			if ($characters < $min) {
+				$characters = $min;
+			}
+
+			$sanitary_values['characters'] = $characters;
 		}
 
     if (isset($input['max_characters']) && is_numeric($input['max_characters'])) {
@@ -625,6 +711,10 @@ class Settings {
       $sanitary_values['filters_attributes'] = sanitize_text_field($input['filters_attributes']);
     }
 
+    if (isset($input['filters_acf_fields']) && $input['filters_acf_fields']) {
+      $sanitary_values['filters_acf_fields'] = sanitize_text_field($input['filters_acf_fields']);
+    }
+
     if (isset($input['filters_rating_enabled']) && $input['filters_rating_enabled']) {
       $sanitary_values['filters_rating_enabled'] = $input['filters_rating_enabled'] === 'on' ? true : false;
     } else {
@@ -643,10 +733,44 @@ class Settings {
       $sanitary_values['filters_category_enabled'] = false;
     }
 
+    if (isset($input['filters_catalog_enabled']) && $input['filters_catalog_enabled']) {
+      $sanitary_values['filters_catalog_enabled'] = $input['filters_catalog_enabled'] === 'on' ? true : false;
+    } else {
+      $sanitary_values['filters_catalog_enabled'] = false;
+    }
+
     if (isset($input['popular']['enabled']) && $input['popular']['enabled']) {
       $sanitary_values['popular']['enabled'] = $input['popular']['enabled'] === 'on' ? true : false;
     } else {
       $sanitary_values['popular']['enabled'] = false;
+    }
+
+    $popular_positions = array('under_input', 'above_tabs', 'below_tabs', 'below_results');
+    $popular_position  = isset($input['popular']['position']) ? sanitize_key($input['popular']['position']) : 'under_input';
+
+    if (!in_array($popular_position, $popular_positions, true)) {
+      $popular_position = 'under_input';
+    }
+
+    $sanitary_values['popular']['position'] = $popular_position;
+
+    $popular_term_sources = array('manual', 'automatic', 'both');
+    $popular_term_source  = isset($input['popular']['term_source']) ? sanitize_key($input['popular']['term_source']) : 'automatic';
+
+    if (!in_array($popular_term_source, $popular_term_sources, true)) {
+      $popular_term_source = 'automatic';
+    }
+
+    $sanitary_values['popular']['term_source'] = $popular_term_source;
+
+    if (isset($input['popular']['heading'])) {
+      $sanitary_values['popular']['heading'] = sanitize_text_field($input['popular']['heading']);
+    }
+
+    if (isset($input['popular']['manual_enabled']) && $input['popular']['manual_enabled']) {
+      $sanitary_values['popular']['manual_enabled'] = $input['popular']['manual_enabled'] === 'on' ? true : false;
+    } else {
+      $sanitary_values['popular']['manual_enabled'] = false;
     }
 
     if (isset($input['popular']['limit']) && is_numeric($input['popular']['limit'])) {
@@ -667,10 +791,6 @@ class Settings {
 
     if (isset($input['popular']['result_count']) && is_numeric($input['popular']['result_count'])) {
 			$sanitary_values['popular']['result_count'] = sanitize_text_field($input['popular']['result_count']);
-		}
-
-    if (isset($input['popular']['blacklist']) && $input['popular']['blacklist']) {
-			$sanitary_values['popular']['blacklist'] = sanitize_text_field($input['popular']['blacklist']);
 		}
 
     $sanitary_values['synonyms'] = array();
@@ -825,6 +945,12 @@ class Settings {
       $sanitary_values['products']['out_of_stock_last'] = false;
     }
 
+    if (isset($input['products']['out_of_stock_fallback']) && $input['products']['out_of_stock_fallback']) {
+      $sanitary_values['products']['out_of_stock_fallback'] = $input['products']['out_of_stock_fallback'] === 'on' ? true : false;
+    } else {
+      $sanitary_values['products']['out_of_stock_fallback'] = false;
+    }
+
     if (isset($input['products']['top_sellers_first']) && $input['products']['top_sellers_first']) {
       $sanitary_values['products']['top_sellers_first'] = $input['products']['top_sellers_first'] === 'on' ? true : false;
     } else {
@@ -841,6 +967,12 @@ class Settings {
       $sanitary_values['products']['featured_first'] = $input['products']['featured_first'] === 'on' ? true : false;
     } else {
       $sanitary_values['products']['featured_first'] = false;
+    }
+
+    if (isset($input['products']['admin_enabled']) && $input['products']['admin_enabled']) {
+      $sanitary_values['products']['admin_enabled'] = $input['products']['admin_enabled'] === 'on' ? true : false;
+    } else {
+      $sanitary_values['products']['admin_enabled'] = false;
     }
 
     if (isset($input['orders']['enabled']) && $input['orders']['enabled']) {
@@ -1013,7 +1145,91 @@ class Settings {
       }
     }
 
+    $prev_admin_enabled = isset($prev_opts['products']['admin_enabled']) ? !empty($prev_opts['products']['admin_enabled']) : false;
+    $new_admin_enabled  = isset($sanitary_values['products']['admin_enabled']) ? !empty($sanitary_values['products']['admin_enabled']) : false;
+
+    if ($new_admin_enabled && !$prev_admin_enabled) {
+      Utils::reset_admin_products_index();
+    }
+
     return $sanitary_values;
+  }
+
+  /**
+   * Rebuild catalog facets after settings save when catalog filters are on and facets need a refresh.
+   *
+   * @param  mixed $old_value Previous settings.
+   * @param  mixed $new_value Saved settings.
+   * @return void
+   */
+  public function maybe_rebuild_product_facets($old_value, $new_value) {
+    // Result limit and other search settings are not part of every cache key, so a save must drop cached REST payloads.
+    Utils::clear_api_cache();
+
+    if (!is_array($new_value) || empty($new_value['filters_catalog_enabled'])) {
+      return;
+    }
+
+    $old_value = is_array($old_value) ? $old_value : array();
+
+    // Category and other facet lists are stored only while those filters are on, so a later enable must rebuild.
+    if (Product_Facets::is_ready() && !$this->facet_filter_settings_changed($old_value, $new_value)) {
+      return;
+    }
+
+    Product_Facets::rebuild();
+    Utils::clear_api_cache();
+  }
+
+  /**
+   * Whether catalog facet source settings changed.
+   *
+   * @param  array $old_value Previous settings.
+   * @param  array $new_value Saved settings.
+   * @return bool
+   */
+  private function facet_filter_settings_changed($old_value, $new_value) {
+    $bool_keys = array(
+      'filters_catalog_enabled',
+      'filters_category_enabled',
+    );
+
+    foreach ($bool_keys as $key) {
+      $old = !empty($old_value[$key]);
+      $new = !empty($new_value[$key]);
+
+      if ($old !== $new) {
+        return true;
+      }
+    }
+
+    $string_keys = array(
+      'filters_attributes',
+      'filters_custom_fields',
+      'filters_acf_fields',
+    );
+
+    foreach ($string_keys as $key) {
+      $old = isset($old_value[$key]) ? trim((string) $old_value[$key]) : '';
+      $new = isset($new_value[$key]) ? trim((string) $new_value[$key]) : '';
+
+      if ($old !== $new) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Rebuild catalog facets when settings are first saved with catalog filters on.
+   *
+   * @param  string $option    Option name.
+   * @param  mixed  $new_value Saved settings.
+   * @return void
+   */
+  public function maybe_rebuild_product_facets_on_add($option, $new_value) {
+    $this->maybe_rebuild_product_facets(array(), $new_value);
   }
   
   /**

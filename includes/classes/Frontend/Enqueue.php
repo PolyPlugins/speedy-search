@@ -3,6 +3,7 @@
 namespace PolyPlugins\Speedy_Search\Frontend;
 
 use PolyPlugins\Speedy_Search\Backend\DB;
+use PolyPlugins\Speedy_Search\Backend\Product_Facets;
 use PolyPlugins\Speedy_Search\Log;
 use PolyPlugins\Speedy_Search\Utils;
 
@@ -51,6 +52,13 @@ class Enqueue {
 	 * @var bool $is_indexing True if indexing, false if not
 	 */
   private $is_indexing;
+
+  /**
+   * Shared instance so shortcodes can enqueue assets after wp_enqueue_scripts.
+   *
+   * @var Enqueue|null
+   */
+  private static $instance = null;
   
   /**
    * __construct
@@ -64,6 +72,7 @@ class Enqueue {
     $this->is_indexing      = Utils::is_indexing();
     $this->plugin           = $plugin;
     $this->version          = $version;
+    self::$instance         = $this;
   }
   
   /**
@@ -83,8 +92,49 @@ class Enqueue {
    * @return void
    */
   public function enqueue() {
-    $this->enqueue_styles();
+    $enabled = isset($this->options['enabled']) ? $this->options['enabled'] : false;
+
+    if (!$enabled) {
+      return;
+    }
+
+    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
+
+    // Shortcode assets load only when a shortcode is rendered, so pages without a Snappy input stay clean.
+    if ($selector || $this->is_current_page_advanced_search_template()) {
+      $this->enqueue_styles();
+    }
+
     $this->enqueue_scripts();
+  }
+
+  /**
+   * Enqueue shortcode assets when a Snappy Search shortcode is rendered.
+   *
+   * @return void
+   */
+  public static function enqueue_for_shortcode() {
+    if (!self::$instance) {
+      return;
+    }
+
+    self::$instance->enqueue_shortcode_page_assets();
+  }
+
+  /**
+   * Load shortcode styles and scripts for the current request.
+   *
+   * @return void
+   */
+  private function enqueue_shortcode_page_assets() {
+    $enabled = isset($this->options['enabled']) ? $this->options['enabled'] : false;
+
+    if (!$enabled || $this->is_current_page_advanced_search_template()) {
+      return;
+    }
+
+    $this->enqueue_styles();
+    $this->enqueue_shortcode_search();
   }
   
   /**
@@ -93,7 +143,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_styles() {
-    wp_enqueue_style('style', plugins_url('/css/frontend/style.css', $this->plugin), array(), $this->version);
+    wp_enqueue_style('style', plugins_url('/assets/css/frontend/style.css', $this->plugin), array(), $this->version);
   }
   
   /**
@@ -102,8 +152,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_scripts() {
-    $selector         = isset($this->options['selector']) ? $this->options['selector'] : '';
-    $advanced_enabled = isset($this->advanced_options['enabled']) ? $this->advanced_options['enabled'] : '';
+    $selector = isset($this->options['selector']) ? $this->options['selector'] : '';
 
     // Advanced template pages use their own script/input; loading selector/shortcode breaks the header widget on those URLs.
     if ($this->is_current_page_advanced_search_template()) {
@@ -114,12 +163,6 @@ class Enqueue {
 
     if ($selector) {
       $this->enqueue_selector_search();
-    } else {
-      $this->enqueue_shortcode_search();
-    }
-
-    if ($advanced_enabled) {
-      $this->enqueue_advanced_search();
     }
   }
 
@@ -145,11 +188,17 @@ class Enqueue {
    * @return array
    */
   private function get_script_options() {
+    $options               = $this->options;
+    $options['characters'] = Utils::get_search_characters();
+
     return array_merge(
-      $this->options,
+      $options,
       array(
         'filters_attributes_ordered_keys'   => Utils::get_filters_attributes_allowed_keys(),
         'filters_custom_fields_ordered_keys' => Utils::get_filters_custom_fields_ordered_keys(),
+        'filters_acf_fields_ordered_keys' => Utils::get_filters_acf_fields_ordered_keys(),
+        'filters_catalog_ready' => Product_Facets::is_ready(),
+        'show_result_sku' => !empty($this->options['show_result_sku']),
       )
     );
   }
@@ -162,7 +211,7 @@ class Enqueue {
   private function enqueue_selector_search() {
     // Fallback to default search when indexing
     if (!$this->is_indexing) {
-      wp_enqueue_script('snappy-search-selector', plugins_url('/js/frontend/selector.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+      wp_enqueue_script('snappy-search-selector', plugins_url('/assets/js/frontend/selector.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
       wp_localize_script(
         'snappy-search-selector',
         'snappy_search_object',
@@ -189,12 +238,13 @@ class Enqueue {
   private function enqueue_shortcode_search() {
     // Fallback to default search when indexing
     if (!$this->is_indexing) {
-      wp_enqueue_script('snappy-search-shortcode', plugins_url('/js/frontend/shortcode.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+      wp_enqueue_script('snappy-search-shortcode', plugins_url('/assets/js/frontend/shortcode.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
       wp_localize_script(
         'snappy-search-shortcode',
         'snappy_search_object',
         array(
           'options'  => $this->get_script_options(),
+          'popular'  => DB::get_top_terms_last_x_days(),
           'currency' => class_exists('WooCommerce') ? get_woocommerce_currency_symbol() : '',
           'endpoints' => Utils::get_api_endpoints(),
         )
@@ -219,24 +269,26 @@ class Enqueue {
       $page_template = get_page_template_slug();
 
       if (str_contains($page_template, 'stacked')) {
-        wp_enqueue_script('snappy-search-advanced-stacked', plugins_url('/js/frontend/advanced-stacked.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+        wp_enqueue_script('snappy-search-advanced-stacked', plugins_url('/assets/js/frontend/advanced-stacked.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
         wp_localize_script(
           'snappy-search-advanced-stacked',
           'snappy_search_object',
           array(
             'options'  => $this->get_script_options(),
+            'popular'  => DB::get_top_terms_last_x_days(),
             'currency' => class_exists('WooCommerce') ? get_woocommerce_currency_symbol() : '',
             'endpoints' => Utils::get_api_endpoints(),
           )
         );
         wp_set_script_translations('snappy-search-advanced-stacked', 'speedy-search', plugin_dir_path($this->plugin) . '/languages/');
       } else {
-        wp_enqueue_script('snappy-search-advanced', plugins_url('/js/frontend/advanced.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
+        wp_enqueue_script('snappy-search-advanced', plugins_url('/assets/js/frontend/advanced.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
         wp_localize_script(
           'snappy-search-advanced',
           'snappy_search_object',
           array(
             'options'  => $this->get_script_options(),
+            'popular'  => DB::get_top_terms_last_x_days(),
             'currency' => class_exists('WooCommerce') ? get_woocommerce_currency_symbol() : '',
             'endpoints' => Utils::get_api_endpoints(),
           )
@@ -255,7 +307,7 @@ class Enqueue {
    * @return void
    */
   private function enqueue_popular_search() {
-    wp_enqueue_script('snappy-search-analytics', plugins_url('/js/frontend/analytics.js', $this->plugin), array('jquery'), $this->version, true);
+    wp_enqueue_script('snappy-search-analytics', plugins_url('/assets/js/frontend/analytics.js', $this->plugin), array('jquery'), $this->version, true);
     wp_localize_script(
       'snappy-search-analytics',
       'snappy_search_analytics_object',

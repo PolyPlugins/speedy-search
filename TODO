@@ -1,5 +1,7 @@
 # Update Checklist
+[ ] Check for TNTSearch update
 [ ] Update Readme
+[ ] Update GDPR
 [ ] Update Screenshots
 [ ] Scan Standalone Snappy Search API
 [ ] Disable Standalone Snappy Search API to test regular API
@@ -7,35 +9,36 @@
 [ ] Add new version to updater
 [ ] Add new version to Standalone Snappy Search API
 
-# Demo
-[ ] Setup a demo with 10,000 products
-[ ] Maybe add a footer in search to indicate how fast it loaded
-
 # 1.8.0
-[ ] Bulk edit negative terms for products
+[X] Check for TNTSearch update
+[X] Update Readme
+[X] Update GDPR
+[X] Update Screenshots
+[X] Scan Standalone Snappy Search API
+[X] Disable Standalone Snappy Search API to test regular API
+[X] Plugin Scan
+[ ] Add new version to updater
+[X] Add new version to Standalone Snappy Search API
+
+# General
+[ ] Fields lets you enable / disable them and sort them.
+[ ] Auto approve popular term if term matches a product / post / page title
+[ ] Clean up unused vars
+[ ] Update settings style to new design
+[ ] Integration with WP Consent API
+[ ] Add option for pagination
 [ ] Make when search contains exclusions where you can do comma separate
 [ ] Add option to automatically remove spaces from synonyms and exlusions make it enable or disable
-
 [ ] Show sale price (also add handling for overrides)
-[ ] Add search to admin product search in admin
 [ ] Add support for indexing custom fields (ACF)
 [ ] Add utils for version and plugin_dir_url using static property to cache
-[ ] Add options to disable various parts of search result like star rating, price, excerpt, etc.
-[ ] When a product has variations have a popup list all the options to choose from
 [ ] Add analytics for 0 search items and top searches
 [ ] Setting to adjust position (sorting) of filters
 [ ] Maybe add category badge to search results
 [ ] Maybe Add title based mispelling checker
-[ ] Update Readme
-[ ] Update Screenshots
-[ ] Scan Standalone Snappy Search API
-[ ] Disable Standalone Snappy Search API to test regular API
-[ ] Plugin Scan
-[ ] Add new version to updater
-[ ] Add new version to Standalone Snappy Search API
-
-# General
+[ ] Add drag and drop option to sort fields to change how results show
 [ ] Add an option to allow TNTSearch to connect to a separate database for those that want to optimize for even more performance
+[ ] When a product has variations have a popup list all the options to choose from
 [ ] Add scroll to load more results
 [ ] Add additional ordering like by top seller for products
 [ ] Add autocomplete functionality
@@ -46,9 +49,21 @@
 [ ] Maybe bring Repo Advanced Search back if there is interest
 [ ] Check if prioritizing columns is added as a feature to TNTSearch yet
 [ ] Maybe add custom field to bump up results.
+[ ] Add powered by
+[ ] Maybe add a footer in search to indicate how fast it loaded
 
 # Brainstorm
 [ ] We want to add integration with our Admin Instant Search plugin, but we need to consider just adding the functionality into Snappy Search to reduce the overhead of managing another plugin.
+
+# 1.8.0
+[X] Add options to disable various parts of search result like star rating, price, excerpt, etc.
+[X] Bulk edit negative terms for products
+[X] Faucet handling
+[X] Popular term placement
+[X] Popular term approval
+[X] Add time took to fetch results (default off)
+[X] Add search to admin product search in admin
+[X] Add clear filters to mobile and make sure it only shows active to click when filters are set
 
 # 1.7.0
 [X] Add option to exclude terms from search

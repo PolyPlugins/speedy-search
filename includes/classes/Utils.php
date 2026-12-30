@@ -16,6 +16,17 @@ class Utils {
   public static function get_options() {
     $options = get_option('speedy_search_settings_polyplugins');
 
+    if (is_array($options) && isset($options['characters'])) {
+      $min        = self::get_min_search_characters();
+      $characters = (int) $options['characters'];
+
+      // Persist the TNT floor so stored Minimum Characters cannot stay below 3.
+      if ($characters > 0 && $characters < $min) {
+        $options['characters'] = $min;
+        update_option('speedy_search_settings_polyplugins', $options);
+      }
+    }
+
     return $options;
   }
   
@@ -30,6 +41,86 @@ class Utils {
     $option  = isset($options[$option]) ? $options[$option] : false;
 
     return $option;
+  }
+
+  /**
+   * TNT Search indexes with 3-character trigrams, so shorter queries cannot match.
+   *
+   * @return int
+   */
+  public static function get_min_search_characters() {
+    return 3;
+  }
+
+  /**
+   * Characters required to trigger search, never below the TNT minimum.
+   *
+   * @return int
+   */
+  public static function get_search_characters() {
+    $characters = (int) self::get_option('characters');
+    $min        = self::get_min_search_characters();
+
+    if ($characters < 1) {
+      $characters = 4;
+    }
+
+    if ($characters < $min) {
+      return $min;
+    }
+
+    return $characters;
+  }
+
+  /**
+   * WooCommerce Origin column label from attribution source type and UTM source.
+   *
+   * @param  string $source_type Attribution source type.
+   * @param  string $source      Attribution UTM source.
+   * @return string
+   */
+  public static function get_order_origin_label($source_type, $source) {
+    $source_type = sanitize_text_field((string) $source_type);
+    $source      = sanitize_text_field((string) $source);
+    $label       = '';
+
+    switch ($source_type) {
+      case 'utm':
+        $label = 'Source: %s';
+        break;
+      case 'organic':
+        $label = 'Organic: %s';
+        break;
+      case 'referral':
+        $label = 'Referral: %s';
+        break;
+      case 'typein':
+        $source = 'Direct';
+        break;
+      case 'mobile_app':
+        $source = 'Mobile app';
+        break;
+      case 'admin':
+        $source = 'Web admin';
+        break;
+      case 'pos':
+        $source = 'Point of Sale';
+        break;
+      case 'ai_shopper':
+        $source = 'AI shopper';
+        break;
+      default:
+        $source = 'Unknown';
+        break;
+    }
+
+    $formatted_source = ucfirst(trim($source, '()'));
+
+    if ($label !== '' && strpos($label, '%s') !== false) {
+      return sprintf($label, $formatted_source);
+    }
+
+    return $formatted_source !== '' ? $formatted_source : 'Unknown';
   }
   
   /**
@@ -239,6 +330,606 @@ class Utils {
   }
 
   /**
+   * Product statuses stored in the wp-admin product index.
+   *
+   * @return array
+   */
+  public static function admin_product_statuses() {
+    return array('publish', 'draft', 'pending', 'private', 'future');
+  }
+
+  /**
+   * Whether admin product search is turned on.
+   *
+   * @return bool
+   */
+  public static function is_admin_products_enabled() {
+    if (!class_exists('WooCommerce')) {
+      return false;
+    }
+
+    $options = self::get_option('products');
+
+    return is_array($options) && !empty($options['admin_enabled']);
+  }
+
+  /**
+   * Whether the wp-admin product index has finished its initial build.
+   *
+   * @return bool
+   */
+  public static function is_admin_products_index_complete() {
+    $index = self::get_index('admin_products');
+
+    return is_array($index) && !empty($index['complete']);
+  }
+
+  /**
+   * Products list screen option, so admin search pages match the list per page.
+   *
+   * @return int
+   */
+  public static function admin_products_per_page() {
+    $per_page = 20;
+
+    if (function_exists('get_user_option')) {
+      $saved = (int) get_user_option('edit_product_per_page');
+
+      if ($saved > 0) {
+        $per_page = $saved;
+      }
+    }
+
+    if (function_exists('apply_filters')) {
+      $per_page = (int) apply_filters('edit_product_per_page', $per_page);
+    }
+
+    if ($per_page < 1) {
+      $per_page = 20;
+    }
+
+    return $per_page;
+  }
+
+  /**
+   * Document stored in the admin product index.
+   *
+   * @param int $post_id Product ID.
+   * @return array
+   */
+  public static function admin_product_index_document($post_id) {
+    $post = get_post($post_id);
+
+    if (!$post || $post->post_type !== 'product') {
+      return array();
+    }
+
+    if (!in_array($post->post_status, self::admin_product_statuses(), true)) {
+      return array();
+    }
+
+    $sku = get_post_meta($post_id, '_sku', true);
+    $sku = is_string($sku) ? $sku : '';
+
+    return array(
+      'id'             => (int) $post_id,
+      'title'          => sanitize_text_field($post->post_title),
+      'content'        => sanitize_text_field($post->post_content),
+      'sku'            => sanitize_text_field($sku),
+      'sku_normalized' => sanitize_text_field(strtolower(str_replace('-', '', $sku))),
+    );
+  }
+
+  /**
+   * TNT writes invalid SQL when a document has no terms, so blank products are skipped.
+   *
+   * @param array $document Admin product document.
+   * @return bool
+   */
+  public static function admin_product_document_has_text($document) {
+    if (!is_array($document)) {
+      return false;
+    }
+
+    foreach ($document as $key => $value) {
+      if ($key === 'id' || !is_string($value)) {
+        continue;
+      }
+
+      if (trim($value) !== '') {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Row returned to the products list search.
+   *
+   * @param int $post_id Product ID.
+   * @return array
+   */
+  public static function admin_product_search_row($post_id) {
+    $post = get_post($post_id);
+
+    if (!$post || $post->post_type !== 'product') {
+      return array();
+    }
+
+    if (!in_array($post->post_status, self::admin_product_statuses(), true)) {
+      return array();
+    }
+
+    $sku          = get_post_meta($post_id, '_sku', true);
+    $sku          = is_string($sku) ? $sku : '';
+    $price_html   = '';
+    $stock_status = (string) get_post_meta($post_id, '_stock_status', true);
+    $featured     = false;
+
+    if (function_exists('wc_get_product')) {
+      $product = wc_get_product($post_id);
+
+      if ($product) {
+        $price_html   = $product->get_price_html();
+        $stock_status = $product->get_stock_status();
+        $featured     = (bool) $product->is_featured();
+
+        if ($sku === '') {
+          $sku = (string) $product->get_sku();
+        }
+      }
+    } else {
+      // SHORTINIT never loads WooCommerce, so the REST row has to be rebuilt from meta.
+      $featured = self::admin_product_is_featured($post_id);
+    }
+
+    if ($price_html === '') {
+      if (function_exists('wc_get_product')) {
+        $price      = get_post_meta($post_id, '_price', true);
+        $price_html = is_scalar($price) ? (string) $price : '';
+      } else {
+        $price_html = self::admin_product_price_html($post_id);
+      }
+    }
+
+    if (function_exists('wp_kses_post')) {
+      $price_html = wp_kses_post($price_html);
+    }
+
+    $categories = self::admin_product_category_names($post_id);
+    $edit_link  = '';
+
+    if (function_exists('get_edit_post_link')) {
+      $edit_link = (string) get_edit_post_link($post_id, 'raw');
+    }
+
+    // SHORTINIT has no product post type, so get_edit_post_link() returns empty.
+    if ($edit_link === '' && function_exists('admin_url') && (!function_exists('current_user_can') || current_user_can('edit_post', $post_id))) {
+      $edit_link = admin_url('post.php?post=' . (int) $post_id . '&action=edit');
+    }
+
+    // REST cache can reuse a row built under another scheme, so always match the current request.
+    if ($edit_link !== '' && function_exists('set_url_scheme')) {
+      $edit_link = set_url_scheme($edit_link);
+    }
+
+    $stock_labels = array(
+      'instock'     => __('In stock', 'speedy-search'),
+      'outofstock'  => __('Out of stock', 'speedy-search'),
+      'onbackorder' => __('On backorder', 'speedy-search'),
+    );
+
+    return array(
+      'id'          => (int) $post_id,
+      'status'      => $post->post_status,
+      'edit_link'   => $edit_link,
+      'title'       => $post->post_title,
+      'thumbnail'   => self::admin_product_thumbnail($post_id),
+      'sku'         => $sku,
+      'price_html'  => $price_html,
+      'stock_label' => isset($stock_labels[$stock_status]) ? $stock_labels[$stock_status] : '',
+      'categories'  => implode(', ', $categories),
+      'featured'    => $featured,
+      'date'        => $post->post_date,
+    );
+  }
+
+  /**
+   * Product category names for an admin search row.
+   *
+   * @param int $post_id Product ID.
+   * @return array
+   */
+  private static function admin_product_category_names($post_id) {
+    // SHORTINIT loads post.php without taxonomy.php, so wp_get_post_terms exists while wp_get_object_terms does not.
+    if (function_exists('wp_get_post_terms') && function_exists('wp_get_object_terms')) {
+      $terms = wp_get_post_terms($post_id, 'product_cat', array('fields' => 'names'));
+
+      if (is_array($terms) && !is_wp_error($terms)) {
+        return array_map('strval', $terms);
+      }
+    }
+
+    global $wpdb;
+
+    if (!isset($wpdb->term_relationships, $wpdb->term_taxonomy, $wpdb->terms)) {
+      return array();
+    }
+
+    $rows = $wpdb->get_col($wpdb->prepare(
+      "SELECT t.name FROM %i tr INNER JOIN %i tt ON tr.term_taxonomy_id = tt.term_taxonomy_id INNER JOIN %i t ON tt.term_id = t.term_id WHERE tr.object_id = %d AND tt.taxonomy = %s",
+      $wpdb->term_relationships,
+      $wpdb->term_taxonomy,
+      $wpdb->terms,
+      $post_id,
+      'product_cat'
+    ));
+
+    return is_array($rows) ? array_map('strval', $rows) : array();
+  }
+
+  /**
+   * Thumbnail URL for an admin search row.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_thumbnail($post_id) {
+    if (function_exists('get_the_post_thumbnail_url')) {
+      $url = get_the_post_thumbnail_url($post_id, 'thumbnail');
+
+      if ($url && function_exists('set_url_scheme')) {
+        $url = set_url_scheme($url);
+      }
+
+      return $url ? $url : '';
+    }
+
+    $thumb_id = (int) get_post_meta($post_id, '_thumbnail_id', true);
+
+    if ($thumb_id < 1) {
+      return '';
+    }
+
+    $attachment = get_post($thumb_id);
+
+    if (!$attachment || empty($attachment->guid)) {
+      return '';
+    }
+
+    $metadata = get_post_meta($thumb_id, '_wp_attachment_metadata', true);
+
+    // REST uses the thumbnail size, so SHORTINIT should not fall back to the full image.
+    $url = $attachment->guid;
+
+    if (is_array($metadata) && !empty($metadata['sizes']['thumbnail']['file'])) {
+      $url = str_replace(wp_basename($attachment->guid), $metadata['sizes']['thumbnail']['file'], $attachment->guid);
+    }
+
+    if (function_exists('set_url_scheme')) {
+      $url = set_url_scheme($url);
+    }
+
+    return $url;
+  }
+
+  /**
+   * Featured flag for SHORTINIT, where WooCommerce is not loaded.
+   *
+   * @param int $post_id Product ID.
+   * @return bool
+   */
+  private static function admin_product_is_featured($post_id) {
+    if (get_post_meta($post_id, '_featured', true) === 'yes') {
+      return true;
+    }
+
+    return in_array('featured', self::admin_product_term_slugs($post_id, 'product_visibility'), true);
+  }
+
+  /**
+   * Price HTML for SHORTINIT, matching the kses-filtered WooCommerce markup REST returns.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_price_html($post_id) {
+    $product_type = self::admin_product_type($post_id);
+
+    if ($product_type === 'variable') {
+      return self::admin_product_variable_price_html($post_id);
+    }
+
+    if ($product_type === 'grouped') {
+      return self::admin_product_grouped_price_html($post_id);
+    }
+
+    $regular_price = get_post_meta($post_id, '_regular_price', true);
+    $sale_price    = get_post_meta($post_id, '_sale_price', true);
+    $price         = get_post_meta($post_id, '_price', true);
+
+    if ($price === '' || $price === null || $price === false) {
+      return '';
+    }
+
+    if (self::admin_product_is_on_sale($post_id, $regular_price, $sale_price)) {
+      return self::admin_product_sale_price_html($regular_price, $price);
+    }
+
+    return self::admin_product_format_price($price);
+  }
+
+  /**
+   * Variable product price HTML from child variation prices.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_variable_price_html($post_id) {
+    $prices         = array();
+    $regular_prices = array();
+    $on_sale        = false;
+
+    foreach (self::admin_product_child_ids($post_id, 'product_variation') as $variation_id) {
+      $price = get_post_meta($variation_id, '_price', true);
+
+      if ($price === '' || $price === null || $price === false) {
+        continue;
+      }
+
+      $regular_price = get_post_meta($variation_id, '_regular_price', true);
+      $sale_price    = get_post_meta($variation_id, '_sale_price', true);
+      $prices[]         = (float) $price;
+      $regular_prices[] = ($regular_price === '' || $regular_price === null || $regular_price === false) ? (float) $price : (float) $regular_price;
+
+      if (self::admin_product_is_on_sale($variation_id, $regular_price, $sale_price)) {
+        $on_sale = true;
+      }
+    }
+
+    if (empty($prices)) {
+      return '';
+    }
+
+    $min_price     = min($prices);
+    $max_price     = max($prices);
+    $min_reg_price = min($regular_prices);
+    $max_reg_price = max($regular_prices);
+
+    if ($min_price !== $max_price) {
+      return self::admin_product_price_range_html($min_price, $max_price);
+    }
+
+    if ($min_reg_price === $max_reg_price && $on_sale) {
+      return self::admin_product_sale_price_html($max_reg_price, $min_price);
+    }
+
+    return self::admin_product_format_price($min_price);
+  }
+
+  /**
+   * Grouped product price HTML from child product prices.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_grouped_price_html($post_id) {
+    $children = get_post_meta($post_id, '_children', true);
+    $prices   = array();
+
+    if (!is_array($children)) {
+      $children = array();
+    }
+
+    foreach ($children as $child_id) {
+      $price = get_post_meta((int) $child_id, '_price', true);
+
+      if ($price === '' || $price === null || $price === false) {
+        continue;
+      }
+
+      $prices[] = (float) $price;
+    }
+
+    if (empty($prices)) {
+      return '';
+    }
+
+    $min_price = min($prices);
+    $max_price = max($prices);
+
+    if ($min_price !== $max_price) {
+      return self::admin_product_price_range_html($min_price, $max_price);
+    }
+
+    return self::admin_product_format_price($min_price);
+  }
+
+  /**
+   * Child post IDs for a product.
+   *
+   * @param int    $post_id   Parent product ID.
+   * @param string $post_type Child post type.
+   * @return array
+   */
+  private static function admin_product_child_ids($post_id, $post_type) {
+    global $wpdb;
+
+    $ids = $wpdb->get_col($wpdb->prepare(
+      "SELECT ID FROM %i WHERE post_parent = %d AND post_type = %s AND post_status IN ('publish', 'private') ORDER BY menu_order ASC, ID ASC",
+      $wpdb->posts,
+      $post_id,
+      $post_type
+    ));
+
+    return is_array($ids) ? array_map('absint', $ids) : array();
+  }
+
+  /**
+   * Whether a product sale price is currently active.
+   *
+   * @param int    $post_id       Product ID.
+   * @param mixed  $regular_price Regular price.
+   * @param mixed  $sale_price    Sale price.
+   * @return bool
+   */
+  private static function admin_product_is_on_sale($post_id, $regular_price, $sale_price) {
+    if ($sale_price === '' || $sale_price === null || $sale_price === false || !is_numeric($sale_price)) {
+      return false;
+    }
+
+    if (is_numeric($regular_price) && (float) $sale_price >= (float) $regular_price) {
+      return false;
+    }
+
+    $now       = time();
+    $date_from = get_post_meta($post_id, '_sale_price_dates_from', true);
+    $date_to   = get_post_meta($post_id, '_sale_price_dates_to', true);
+
+    if ($date_from !== '' && $date_from !== null && (int) $date_from > $now) {
+      return false;
+    }
+
+    if ($date_to !== '' && $date_to !== null && (int) $date_to > 0 && (int) $date_to < $now) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Format a price with the same markup REST returns after kses.
+   *
+   * @param mixed $price        Price amount.
+   * @param bool  $aria_hidden  Whether to mark the amount aria-hidden.
+   * @return string
+   */
+  private static function admin_product_format_price($price, $aria_hidden = false) {
+    $decimals           = (int) get_option('woocommerce_price_num_decimals', 2);
+    $decimal_separator  = (string) get_option('woocommerce_price_decimal_sep', '.');
+    $thousand_separator = (string) get_option('woocommerce_price_thousand_sep', ',');
+    $price_format       = (string) get_option('woocommerce_price_format', '');
+    $currency           = (string) get_option('woocommerce_currency', 'USD');
+    $symbol             = self::admin_product_currency_symbol($currency);
+
+    if ($decimals < 0) {
+      $decimals = 2;
+    }
+
+    if ($decimal_separator === '') {
+      $decimal_separator = '.';
+    }
+
+    if ($price_format === '') {
+      $price_format = '%1$s%2$s';
+    }
+
+    $formatted_price = sprintf($price_format, '<span class="woocommerce-Price-currencySymbol" dir="auto">' . $symbol . '</span>', number_format((float) $price, $decimals, $decimal_separator, $thousand_separator));
+    $aria            = $aria_hidden ? ' aria-hidden="true"' : '';
+
+    return '<span' . $aria . ' class="woocommerce-Price-amount amount">' . $formatted_price . '</span>';
+  }
+
+  /**
+   * Sale price HTML matching WooCommerce after kses.
+   *
+   * @param mixed $regular_price Regular price.
+   * @param mixed $sale_price    Sale price.
+   * @return string
+   */
+  private static function admin_product_sale_price_html($regular_price, $sale_price) {
+    $formatted_regular_price = self::admin_product_format_price($regular_price);
+    $formatted_sale_price    = self::admin_product_format_price($sale_price);
+    $price                   = '<del aria-hidden="true">' . $formatted_regular_price . '</del> ';
+    $price                  .= '<span class="screen-reader-text">Original price was: ' . wp_strip_all_tags($formatted_regular_price) . '.</span>';
+    $price                  .= '<ins aria-hidden="true">' . $formatted_sale_price . '</ins>';
+    $price                  .= '<span class="screen-reader-text">Current price is: ' . wp_strip_all_tags($formatted_sale_price) . '.</span>';
+
+    return $price;
+  }
+
+  /**
+   * Price range HTML matching WooCommerce after kses.
+   *
+   * @param mixed $from Lowest price.
+   * @param mixed $to   Highest price.
+   * @return string
+   */
+  private static function admin_product_price_range_html($from, $to) {
+    $price  = self::admin_product_format_price($from, true) . ' <span aria-hidden="true">&ndash;</span> ' . self::admin_product_format_price($to, true);
+    $price .= '<span class="screen-reader-text">Price range: ' . wp_strip_all_tags(self::admin_product_format_price($from)) . ' through ' . wp_strip_all_tags(self::admin_product_format_price($to)) . '</span>';
+
+    return $price;
+  }
+
+  /**
+   * Currency symbol HTML used in WooCommerce price markup.
+   *
+   * @param string $currency Currency code.
+   * @return string
+   */
+  private static function admin_product_currency_symbol($currency) {
+    $symbols = array(
+      'USD' => '&#36;',
+      'EUR' => '&euro;',
+      'GBP' => '&pound;',
+    );
+
+    if (isset($symbols[$currency])) {
+      return $symbols[$currency];
+    }
+
+    return '&#36;';
+  }
+
+  /**
+   * Product type slug, defaulting to simple.
+   *
+   * @param int $post_id Product ID.
+   * @return string
+   */
+  private static function admin_product_type($post_id) {
+    $types = self::admin_product_term_slugs($post_id, 'product_type');
+
+    return !empty($types[0]) ? $types[0] : 'simple';
+  }
+
+  /**
+   * Taxonomy slugs for a product, with a SHORTINIT SQL fallback.
+   *
+   * @param int    $post_id  Product ID.
+   * @param string $taxonomy Taxonomy name.
+   * @return array
+   */
+  private static function admin_product_term_slugs($post_id, $taxonomy) {
+    if (function_exists('wp_get_post_terms') && function_exists('wp_get_object_terms')) {
+      $terms = wp_get_post_terms($post_id, $taxonomy, array('fields' => 'slugs'));
+
+      if (is_array($terms) && !is_wp_error($terms)) {
+        return array_map('strval', $terms);
+      }
+    }
+
+    global $wpdb;
+
+    if (!isset($wpdb->term_relationships, $wpdb->term_taxonomy, $wpdb->terms)) {
+      return array();
+    }
+
+    $rows = $wpdb->get_col($wpdb->prepare(
+      "SELECT t.slug FROM %i tr INNER JOIN %i tt ON tr.term_taxonomy_id = tt.term_taxonomy_id INNER JOIN %i t ON tt.term_id = t.term_id WHERE tr.object_id = %d AND tt.taxonomy = %s",
+      $wpdb->term_relationships,
+      $wpdb->term_taxonomy,
+      $wpdb->terms,
+      $post_id,
+      $taxonomy
+    ));
+
+    return is_array($rows) ? array_map('strval', $rows) : array();
+  }
+
+  /**
    * Delete an index file
    *
    * @param  string $index_path The path to the index file
@@ -255,6 +946,22 @@ class Utils {
     return false;
   }
   
+  /**
+   * Clear the wp-admin product index so it can rebuild.
+   *
+   * @return void
+   */
+  public static function reset_admin_products_index() {
+    $indexes = self::get_indexes();
+
+    if (isset($indexes['admin_products'])) {
+      unset($indexes['admin_products']);
+      update_option('speedy_search_indexes_polyplugins', $indexes);
+    }
+
+    self::delete_db_index('admin_product');
+  }
+
   /**
    * Flush DB index
    *
@@ -303,6 +1010,10 @@ class Utils {
 
       delete_option('speedy_search_indexes_polyplugins');
     }
+
+    \PolyPlugins\Speedy_Search\Backend\Product_Facets::begin_reindex();
+
+    self::clear_api_cache();
   }
   
   /**
@@ -745,6 +1456,32 @@ class Utils {
   }
 
   /**
+   * ACF field names from filters_acf_fields option in comma order (for filter UI ordering).
+   *
+   * @return array
+   */
+  public static function get_filters_acf_fields_ordered_keys() {
+    $raw = self::get_option('filters_acf_fields');
+
+    if (!is_string($raw) || trim($raw) === '') {
+      return array();
+    }
+
+    $parts = array_filter(array_map('trim', explode(',', $raw)));
+    $keys  = array();
+
+    foreach ($parts as $p) {
+      $k = sanitize_key($p);
+
+      if ($k !== '') {
+        $keys[] = $k;
+      }
+    }
+
+    return array_values(array_unique($keys));
+  }
+
+  /**
    * WooCommerce product attributes for client-side filter UI (global taxonomies, local attributes, variations).
    *
    * @param int              $product_id
@@ -1155,6 +1892,18 @@ class Utils {
    * @param mixed  $product
    * @return array
    */
+  public static function get_product_filter_meta_values($product_id, $meta_key, $product = null) {
+    return self::get_product_custom_field_values($product_id, $meta_key, $product);
+  }
+
+  /**
+   * Get product custom field values from product and variations.
+   *
+   * @param int    $product_id
+   * @param string $meta_key
+   * @param mixed  $product
+   * @return array
+   */
   private static function get_product_custom_field_values($product_id, $meta_key, $product) {
     $values = self::normalize_custom_field_values(get_post_meta($product_id, $meta_key, true));
 
@@ -1266,6 +2015,7 @@ class Utils {
         'downloads'       => add_query_arg('endpoint', 'downloads', $base_url),
         // Orders stay on REST so existing permission callbacks remain enforced.
         'orders'          => home_url('/wp-json/speedy-search-search/v1/orders'),
+        'admin_products'  => home_url('/wp-json/speedy-search-search/v1/admin-products'),
       );
     }
 
@@ -1280,6 +2030,7 @@ class Utils {
       'products'        => home_url('/wp-json/speedy-search/v1/products/'),
       'downloads'       => home_url('/wp-json/speedy-search/v1/downloads/'),
       'orders'          => home_url('/wp-json/speedy-search-search/v1/orders'),
+      'admin_products'  => home_url('/wp-json/speedy-search-search/v1/admin-products'),
     );
   }
 
@@ -1457,6 +2208,7 @@ class Utils {
 
       $out[] = array(
         'when'    => $when,
+        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Settings key name, not a WP_Query parameter.
         'exclude' => $exclude_lower,
       );
     }
